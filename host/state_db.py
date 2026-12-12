@@ -1346,11 +1346,12 @@ class HostStateStore:
                 INSERT INTO agent_runs (id, title, provider_id, status, created_at, updated_at, folder_id, messages_json, events_json, usage_json)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
+                    provider_id=excluded.provider_id,
                     status=excluded.status,
                     updated_at=excluded.updated_at,
                     messages_json=excluded.messages_json,
                     events_json=excluded.events_json,
-                    usage_json=excluded.usage_json
+                    usage_json=CASE WHEN ? THEN excluded.usage_json ELSE agent_runs.usage_json END
                 """,
                 (
                     run_id,
@@ -1363,8 +1364,59 @@ class HostStateStore:
                     json.dumps(messages, ensure_ascii=False),
                     json.dumps(events[-300:], ensure_ascii=False),
                     json.dumps(usage or {}, ensure_ascii=False),
+                    usage is not None,
                 ),
             )
+
+    def save_usage(self, run_id: str, totals: dict[str, int]) -> None:
+        """Checkpoint counters between throttled writes of the full transcript."""
+        with self._lock, self._connect() as conn:
+            conn.execute("UPDATE agent_runs SET usage_json=? WHERE id=?", (json.dumps(totals), run_id))
+
+    def interrupt_pending_runs(self) -> int:
+        """Close all interrupted runs at startup without rewriting messages or token totals."""
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, events_json FROM agent_runs WHERE status IN ('running', 'waiting_for_human')"
+            ).fetchall()
+            for row in rows:
+                events = json.loads(row["events_json"])
+                events.append({
+                    "ts": time.time(), "run_id": row["id"], "kind": "status_change",
+                    "status": "stopped", "note": "服务重启，本轮已中断。请检查结果后再继续。",
+                })
+                conn.execute(
+                    "UPDATE agent_runs SET status='stopped', events_json=? WHERE id=?",
+                    (json.dumps(events[-300:], ensure_ascii=False), row["id"]),
+                )
+            return len(rows)
+
+    def confirm_review(self, run_id: str, review_id: str) -> dict[str, Any]:
+        """Confirm only the reply displayed to the operator, even across tabs or restarts."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT status, events_json FROM agent_runs WHERE id=?", (run_id,)
+            ).fetchone()
+            if not row:
+                raise KeyError(run_id)
+            events = json.loads(row["events_json"])
+            last = events[-1] if events else {}
+            if (row["status"] != "awaiting_review" or not review_id
+                    or last.get("review_id") != review_id):
+                raise ValueError("这轮回复已更新或已确认，请刷新会话。")
+            event = {
+                "ts": time.time(), "run_id": run_id, "kind": "status_change",
+                "status": "completed", "note": "已由用户确认完成。",
+            }
+            events.append(event)
+            changed = conn.execute(
+                """UPDATE agent_runs SET status='completed', events_json=?, updated_at=?
+                   WHERE id=? AND status='awaiting_review' AND events_json=?""",
+                (json.dumps(events[-300:], ensure_ascii=False), event["ts"], run_id, row["events_json"]),
+            )
+            if not changed.rowcount:
+                raise ValueError("会话已变化，请刷新后再确认。")
+            return event
 
     @staticmethod
     def _format_run_row(row: Any) -> dict[str, Any]:

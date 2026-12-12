@@ -9,6 +9,16 @@ from __future__ import annotations
 from typing import Any
 
 
+def restore_usage(saved: Any = None) -> dict[str, int]:
+    """Recover cumulative counters, including sessions created before usage tracking."""
+    data = saved if isinstance(saved, dict) else {}
+    totals = {}
+    for key in ("prompt_tokens", "completion_tokens", "cached_tokens", "calls", "unreported_calls"):
+        value = data.get(key)
+        totals[key] = value if type(value) is int and value >= 0 else 0
+    return totals
+
+
 def normalize_usage(usage: dict[str, Any] | None) -> dict[str, int]:
     """Map a provider's usage object onto one shape across all four protocols.
 
@@ -39,6 +49,13 @@ def normalize_usage(usage: dict[str, Any] | None) -> dict[str, int]:
         "cacheReadInputTokenCount",
         "cachedContentTokenCount",
     )
+    if not cached:
+        for name in ("prompt_tokens_details", "input_tokens_details"):
+            details = src.get(name)
+            nested = details.get("cached_tokens") if isinstance(details, dict) else None
+            if type(nested) is int and nested > 0:
+                cached = nested
+                break
     total = _pick("total_tokens", "totalTokenCount")
     # Some Gemini responses only report a total; that is better than reporting nothing.
     if not prompt and not completion and total:

@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .agent_orchestrator import AgentOrchestrator
+from .agent_orchestrator import AgentOrchestrator, DEFAULT_MAX_STEPS, MAX_STEPS
 from .app_updater import AppReleaseChecker
 from .auth import AuthManager, FAILURE_DELAY, auth_disabled, client_key, request_ip
 from .camoufox_provisioner import CamoufoxProvisioner
@@ -163,7 +163,11 @@ class AgentStartPayload(BaseModel):
     provider_id: str = ""
     run_id: str = ""
     folder_id: str = ""
-    max_steps: int = 0
+    max_steps: int = Field(DEFAULT_MAX_STEPS, ge=0, le=MAX_STEPS, strict=True)
+
+
+class ReviewPayload(BaseModel):
+    review_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
 class AgentResumePayload(BaseModel):
@@ -1036,6 +1040,17 @@ def create_workbench_app(data_dir: Path | None = None) -> FastAPI:
             return orchestrator.resume_from_human(run_id, note=payload.note)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/api/agent/runs/{run_id}/confirm")
+    async def agent_confirm(run_id: str, payload: ReviewPayload) -> dict[str, Any]:
+        try:
+            return orchestrator.confirm_review(run_id, payload.review_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="会话不存在") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.post("/api/agent/runs/{run_id}/stop")
     async def agent_stop(run_id: str) -> dict[str, Any]:

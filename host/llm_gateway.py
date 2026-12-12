@@ -540,6 +540,7 @@ class UnifiedLLMGateway:
             content=str(msg.get("content") or ""),
             reasoning=str(msg.get("reasoning_content") or msg.get("reasoning") or ""),
             tool_calls=norm_tcs,
+            finish_reason=str(choice.get("finish_reason") or ""),
             usage=data.get("usage") or {},
             raw_model=str(data.get("model") or default_model),
         )
@@ -750,6 +751,7 @@ class UnifiedLLMGateway:
             content="\n".join(texts),
             reasoning="\n".join(reasonings),
             tool_calls=tcs,
+            finish_reason=str(data.get("status") or ""),
             usage=data.get("usage") or {},
             raw_model=str(data.get("model") or default_model),
         )
@@ -831,8 +833,10 @@ class UnifiedLLMGateway:
                     iid = str(ev.get("item_id") or "")
                     if iid in fc_map and ev.get("delta"):
                         fc_map[iid]["args"] += str(ev["delta"])
-                elif etype == "response.completed" and isinstance(ev.get("response"), dict):
+                elif etype in {"response.completed", "response.incomplete"} and isinstance(ev.get("response"), dict):
                     completed_resp = ev["response"]
+                    if etype == "response.incomplete":
+                        completed_resp["status"] = "incomplete"
 
         if completed_resp is not None:
             final_parsed = self._parse_openai_responses_json(completed_resp, provider["model"])
@@ -959,6 +963,7 @@ class UnifiedLLMGateway:
             content="\n".join(texts),
             reasoning="\n".join(reasonings),
             tool_calls=tcs,
+            finish_reason=str(data.get("stop_reason") or ""),
             usage=data.get("usage") or {},
             raw_model=str(data.get("model") or default_model),
         )
@@ -991,6 +996,7 @@ class UnifiedLLMGateway:
         content_parts: list[str] = []
         reasoning_parts: list[str] = []
         tool_blocks: dict[int, dict[str, Any]] = {}
+        stop_reason = ""
         raw_model = str(provider["model"])
         usage: dict[str, Any] = {}
 
@@ -1053,8 +1059,10 @@ class UnifiedLLMGateway:
                         if tool_blocks[idx]["json_buf"] == "{}":
                             tool_blocks[idx]["json_buf"] = ""
                         tool_blocks[idx]["json_buf"] += partial
-                elif etype == "message_delta" and ev.get("usage"):
-                    usage.update(ev["usage"])
+                elif etype == "message_delta":
+                    stop_reason = str((ev.get("delta") or {}).get("stop_reason") or stop_reason)
+                    if ev.get("usage"):
+                        usage.update(ev["usage"])
 
         tcs = [
             NormalizedToolCall(
@@ -1070,6 +1078,7 @@ class UnifiedLLMGateway:
             reasoning="".join(reasoning_parts),
             tool_calls=tcs,
             usage=usage,
+            finish_reason=stop_reason,
             raw_model=raw_model,
         )
 
@@ -1195,6 +1204,7 @@ class UnifiedLLMGateway:
             reasoning="".join(reasonings),
             tool_calls=tcs,
             usage=data.get("usageMetadata") or {},
+            finish_reason=str(cand.get("finishReason") or ""),
             raw_model=str(data.get("modelVersion") or default_model),
         )
 
@@ -1227,6 +1237,7 @@ class UnifiedLLMGateway:
         reasoning_parts: list[str] = []
         tcs: list[NormalizedToolCall] = []
         usage: dict[str, Any] = {}
+        finish_reason = ""
         raw_model = str(provider["model"])
 
         async with client.stream("POST", url, headers=headers, json=body) as resp:
@@ -1259,6 +1270,7 @@ class UnifiedLLMGateway:
                 if ev.get("usageMetadata"):
                     usage = ev["usageMetadata"]
                 cand = (ev.get("candidates") or [{}])[0]
+                finish_reason = str(cand.get("finishReason") or finish_reason)
                 for p in (cand.get("content") or {}).get("parts") or []:
                     if p.get("thought") and p.get("text"):
                         th = str(p["text"])
@@ -1284,5 +1296,6 @@ class UnifiedLLMGateway:
             reasoning="".join(reasoning_parts),
             tool_calls=tcs,
             usage=usage,
+            finish_reason=finish_reason,
             raw_model=raw_model,
         )

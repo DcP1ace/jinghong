@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from .docker_manager import DockerSandboxManager
 from .evidence_store import EvidenceStore
-from .usage import normalize_usage, usage_reported
+from .usage import normalize_usage, restore_usage, usage_reported
 from .llm_gateway import UnifiedLLMGateway
 from .maildesk_bridge import MaildeskScopedGateway
 from . import password_gen
@@ -543,12 +543,16 @@ def _can_run_tools_in_parallel(tool_calls: list[Any]) -> bool:
     return len(seen_bids) >= 2
 
 
+DEFAULT_MAX_STEPS = 20
+MAX_STEPS = 100
+
+
 @dataclass
 class ActiveRunState:
     run_id: str
     title: str
     provider_id: str
-    status: str = "running"  # running | waiting_for_human | completed | stopped | error
+    status: str = "running"
     folder_id: str = ""
     messages: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
@@ -567,9 +571,7 @@ class ActiveRunState:
     last_persisted_at: float = 0.0
     # Token accounting across every LLM turn of this run. `usage` normalizes the four
     # protocols' differing field names; `calls` counts completed turns.
-    usage_totals: dict[str, int] = field(
-        default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0, "calls": 0}
-    )
+    usage_totals: dict[str, int] = field(default_factory=restore_usage)
 
 
 # Results above this size are retained instead of inlined into the model's context.
@@ -636,38 +638,24 @@ class AgentOrchestrator:
     def _accumulate_usage(self, run: ActiveRunState, raw_usage: dict[str, Any] | None, *, step: int) -> None:
         """Fold one turn's token usage into the run totals and push the new totals to the UI.
 
-        Providers that report nothing (some local or proxy endpoints) simply leave the
-        counters untouched — a missing usage object must never look like a zero-cost turn.
+        Track missing usage separately so it never looks like a zero-cost turn.
         """
         usage = normalize_usage(raw_usage)
         totals = run.usage_totals
         totals["calls"] += 1
-        if not usage_reported(usage):
-            self._broadcast(
-                "agent_event",
-                {
-                    "ts": time.time(),
-                    "run_id": run.run_id,
-                    "kind": "usage",
-                    "step": step,
-                    "reported": False,
-                    "totals": dict(totals),
-                },
-            )
-            return
-        totals["prompt_tokens"] += usage["prompt_tokens"]
-        totals["completion_tokens"] += usage["completion_tokens"]
-        totals["cached_tokens"] += usage["cached_tokens"]
+        reported = usage_reported(usage)
+        if reported:
+            for key in ("prompt_tokens", "completion_tokens", "cached_tokens"):
+                totals[key] += usage[key]
+        else:
+            totals["unreported_calls"] += 1
+        self.store.save_usage(run.run_id, totals)
         self._broadcast(
             "agent_event",
             {
-                "ts": time.time(),
-                "run_id": run.run_id,
-                "kind": "usage",
-                "step": step,
-                "reported": True,
-                "turn": usage,
-                "totals": dict(totals),
+                "ts": time.time(), "run_id": run.run_id, "kind": "usage",
+                "step": step, "reported": reported, "totals": dict(totals),
+                **({"turn": usage} if reported else {}),
             },
         )
 
@@ -796,8 +784,12 @@ class AgentOrchestrator:
         provider_id: str = "",
         run_id: str = "",
         folder_id: str = "",
-        max_steps: int = 0,
+        max_steps: int = DEFAULT_MAX_STEPS,
     ) -> dict[str, Any]:
+        # Old clients send 0 for unlimited. Apply the same bounded default as the UI.
+        if type(max_steps) is not int or not 0 <= max_steps <= MAX_STEPS:
+            raise ValueError(f"每轮步数须在 1 到 {MAX_STEPS} 之间（0 表示默认值）")
+        effective_max_steps = max_steps or DEFAULT_MAX_STEPS
         provider = self.store.get_provider(provider_id, include_secret=True)
         if not provider:
             raise ValueError("尚未配置 AI 供应商，请先在「AI 引擎设置」中添加自定义供应商。")
@@ -829,12 +821,12 @@ class AgentOrchestrator:
                 folder_id=str(saved.get("folder_id") or "") if saved else (folder_id or "").strip(),
                 messages=saved["messages"] if saved else [],
                 events=saved["events"] if saved else [],
+                usage_totals=restore_usage(saved.get("usage") if saved else None),
             )
             self.active_runs[rid] = run
 
         run.messages.append({"role": "user", "content": prompt})
-        self._record_event(run, "user_message", {"content": prompt})
-        effective_max_steps = max(0, int(max_steps or 0))
+        self._record_event(run, "user_message", {"content": prompt, "max_steps": effective_max_steps})
         run.task = asyncio.create_task(self._agent_loop(run, max_steps=effective_max_steps))
         if is_new_run and prompt.strip():
             run.title_task = asyncio.create_task(
@@ -935,6 +927,8 @@ class AgentOrchestrator:
         run = self.active_runs.get(run_id)
         if not run:
             raise KeyError(f"Active run not found: {run_id}")
+        if run.status != "waiting_for_human":
+            raise ValueError("该会话当前没有等待人工操作。")
         run.human_note = note.strip()
         run.status = "running"
         run.human_resume_event.set()
@@ -942,33 +936,17 @@ class AgentOrchestrator:
         return {"run_id": run_id, "status": run.status}
 
     def recover_interrupted_runs(self) -> int:
-        """Mark any runs left in running/waiting states from a previous process exit as stopped."""
-        recovered = 0
-        for row in self.store.list_agent_runs(include_all=True, limit=100):
-            if row["status"] in ("running", "waiting_for_human") and row["id"] not in self.active_runs:
-                full = self.store.get_agent_run(row["id"])
-                if not full:
-                    continue
-                evs = list(full.get("events") or [])
-                evs.append(
-                    {
-                        "ts": time.time(),
-                        "run_id": row["id"],
-                        "kind": "status_change",
-                        "status": "stopped",
-                        "note": "服务进程已重载，中断的步骤已自动收敛为停止状态",
-                    }
-                )
-                self.store.save_agent_run(
-                    row["id"],
-                    title=full["title"],
-                    provider_id=full["provider_id"],
-                    status="stopped",
-                    messages=full.get("messages") or [],
-                    events=evs,
-                )
-                recovered += 1
-        return recovered
+        """Called once during startup, before any live sessions are created."""
+        return self.store.interrupt_pending_runs()
+
+    def confirm_review(self, run_id: str, review_id: str) -> dict[str, Any]:
+        event = self.store.confirm_review(run_id, review_id)
+        run = self.active_runs.get(run_id)
+        if run:
+            run.status = event["status"]
+            run.events.append(event)
+        self._broadcast("agent_event", event)
+        return {"run_id": run_id, "status": event["status"]}
 
     def _finalize_aborted_turn(self, run: ActiveRunState) -> None:
         """Close any in-flight tool UI cards, patch unanswered tool_calls in message history, and emit stopped once."""
@@ -1033,6 +1011,8 @@ class AgentOrchestrator:
         run = self.active_runs.get(run_id)
         if run:
             was_running = bool(run.task and not run.task.done()) or run.status in ("running", "waiting_for_human")
+            if not was_running:
+                return {"run_id": run_id, "status": run.status}
             run.stop_requested = True
             run.human_resume_event.set()
             if run.task and not run.task.done():
@@ -1064,6 +1044,8 @@ class AgentOrchestrator:
         saved = self.store.get_agent_run(run_id)
         if not saved:
             raise KeyError(f"Run not found: {run_id}")
+        if saved["status"] not in ("running", "waiting_for_human"):
+            return {"run_id": run_id, "status": saved["status"]}
         evs = list(saved.get("events") or [])
         stop_ev = {"ts": time.time(), "run_id": run_id, "kind": "status_change", "status": "stopped"}
         if saved.get("status") != "stopped":
@@ -1142,11 +1124,11 @@ class AgentOrchestrator:
             pass
         return deleted_db or (run is not None)
 
-    async def _agent_loop(self, run: ActiveRunState, *, max_steps: int = 0) -> None:
+    async def _agent_loop(self, run: ActiveRunState, *, max_steps: int) -> None:
         tools_schema = get_workbench_tools_schema()
         try:
             step_idx = 0
-            while max_steps <= 0 or step_idx < max_steps:
+            while step_idx < max_steps:
                 step_idx += 1
                 if run.stop_requested:
                     run.status = "stopped"
@@ -1157,7 +1139,9 @@ class AgentOrchestrator:
                     raise RuntimeError("AI Provider removed during run")
 
                 msg_id = f"msg_{uuid.uuid4().hex[:8]}"
-                self._record_event(run, "thinking", {"step": step_idx, "model": provider["model"], "msg_id": msg_id})
+                self._record_event(run, "thinking", {
+                    "step": step_idx, "max_steps": max_steps, "model": provider["model"], "msg_id": msg_id,
+                })
 
                 def _on_text_chunk(delta: str, mid: str = msg_id, s_idx: int = step_idx) -> None:
                     if run.stop_requested or run.deleted:
@@ -1185,15 +1169,16 @@ class AgentOrchestrator:
                     on_text_delta=_on_text_chunk,
                     on_reasoning_delta=_on_reasoning_chunk,
                 )
+                self._accumulate_usage(run, llm_resp.usage, step=step_idx)
                 if run.stop_requested:
                     raise asyncio.CancelledError()
 
-                self._accumulate_usage(run, llm_resp.usage, step=step_idx)
-
+                finish = str(llm_resp.finish_reason or "")
+                incomplete = finish in {"length", "max_tokens", "MAX_TOKENS", "max_output_tokens", "incomplete"}
                 assistant_msg: dict[str, Any] = {"role": "assistant", "content": llm_resp.content}
                 if llm_resp.reasoning:
                     assistant_msg["reasoning"] = llm_resp.reasoning
-                if llm_resp.tool_calls:
+                if llm_resp.tool_calls and not incomplete:
                     assistant_msg["tool_calls"] = [tc.to_dict() for tc in llm_resp.tool_calls]
                 run.messages.append(assistant_msg)
 
@@ -1202,26 +1187,22 @@ class AgentOrchestrator:
                 if llm_resp.content:
                     self._record_event(run, "assistant_message", {"step": step_idx, "msg_id": msg_id, "content": llm_resp.content})
 
-                if not llm_resp.tool_calls:
-                    # A turn with no tool calls ends the run. That is only correct when the
-                    # model actually said something: a truncated or empty reply would
-                    # otherwise be reported as a successful completion, which reads to the
-                    # operator as "the task stopped halfway" with no explanation.
-                    finish = str(getattr(llm_resp, "finish_reason", "") or "")
-                    if finish == "length":
+                if incomplete or not llm_resp.tool_calls:
+                    # Do not execute partial tool calls or offer incomplete replies for acceptance.
+                    if incomplete:
                         run.status = "stopped"
                         self._record_event(
                             run,
                             "error",
                             {
-                                "error": "模型输出被截断（finish_reason=length）：本次回复达到 max_tokens 上限，",
-                                "hint": "请调大该供应商的 max_tokens，或让模型把长内容拆成多次写入。",
+                                "error": "模型回复未完整生成，本轮已停止。",
+                                "hint": "请检查供应商的输出限制。",
                                 "finish_reason": finish,
                             },
                         )
                         self._record_event(run, "status_change", {"status": "stopped"})
                         return
-                    if getattr(llm_resp, "empty_turn", False):
+                    if getattr(llm_resp, "empty_turn", False) or not (llm_resp.content or "").strip():
                         run.status = "stopped"
                         self._record_event(
                             run,
@@ -1235,16 +1216,15 @@ class AgentOrchestrator:
                         )
                         self._record_event(run, "status_change", {"status": "stopped"})
                         return
-                    run.status = "completed"
-                    # Ending on plain text is legitimate, but it is also how a run stops
-                    # when the model narrates a next step instead of taking it. Say so, so
-                    # the operator can resume rather than assume the work is done.
+                    # A text response ends a turn, but only the operator can accept the result.
+                    run.status = "awaiting_review"
                     self._record_event(
                         run,
                         "status_change",
                         {
-                            "status": "completed",
-                            "note": "模型以文字回复结束了本轮；若目标尚未达成，输入「继续」即可从当前进度续跑。",
+                            "status": run.status,
+                            "review_id": uuid.uuid4().hex,
+                            "note": "本轮回复已结束。请核对结果，确认完成或补充要求。",
                         },
                     )
                     return
@@ -1338,14 +1318,14 @@ class AgentOrchestrator:
                                 }
                             )
 
-            if run.status == "running" and max_steps > 0:
-                run.status = "completed"
+            if run.status == "running":
+                run.status = "limit_reached"
                 self._record_event(
                     run,
                     "status_change",
                     {
-                        "status": "completed",
-                        "note": f"已达到本轮最大执行步数上限（{max_steps} 步），可输入「继续」从当前进度续跑。",
+                        "status": run.status,
+                        "note": f"本轮已达 {max_steps} 步上限，已暂停。检查当前结果后可发送新指令。",
                     },
                 )
         except asyncio.CancelledError:

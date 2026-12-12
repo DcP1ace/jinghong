@@ -294,18 +294,18 @@
   const rtState = {
     app: {
       name: "jinghong",
-      current_version: "1.1.0",
-      image_version: "1.1.0",
+      current_version: "1.3.0",
+      image_version: "1.3.0",
       runtime_mode: "image",
       active_release_id: "",
       active_code_root: "/app",
-      repo: "JamesZhaoY/jinghong",
-      repo_url: "https://github.com/JamesZhaoY/jinghong",
-      releases_url: "https://github.com/JamesZhaoY/jinghong/releases",
-      latest_version: "1.1.0",
-      latest_tag: "v1.1.0",
-      release_name: "jinghong v1.1.0 — 登录鉴权、移动端适配与可选 HTTPS",
-      release_url: "https://github.com/JamesZhaoY/jinghong/releases/tag/v1.1.0",
+      repo: "DcP1ace/jinghong",
+      repo_url: "https://github.com/DcP1ace/jinghong",
+      releases_url: "https://github.com/DcP1ace/jinghong/releases",
+      latest_version: "",
+      latest_tag: "",
+      release_name: "",
+      release_url: "",
       release_notes: "",
       update_available: false,
       can_hot_update: false,
@@ -395,7 +395,7 @@
     let t = 0;
     const step = (kind, payload, delay) => {
       t += delay === undefined ? 900 : delay;
-      push(t, kind, { ts: T0 + t, ...payload });
+      push(t, kind, { ts: T0 + t / 1000, ...payload });
     };
 
     const msg = (...chunks) => {
@@ -478,12 +478,13 @@
     ];
 
     tools.forEach((tool) => {
-      step("tool_start", { step: 1, tool_call_id: randomId("call_"), tool, arguments: tool.args }, 620);
+      const callId = randomId("call_");
+      step("tool_start", { step: 1, tool_call_id: callId, tool: tool.name, arguments: tool.args }, 620);
       step(
         "tool_end",
         {
           step: 1,
-          tool_call_id: randomId("call_"),
+          tool_call_id: callId,
           tool: tool.name,
           duration_ms: tool.dur,
           result_preview: JSON.stringify(tool.result),
@@ -514,7 +515,9 @@
       },
       120
     );
-    step("status_change", { status: "completed", note: "演示脚本执行完毕。" }, 500);
+    step("status_change", {
+      status: "awaiting_review", review_id: randomId("review_"), note: "演示回放已结束，请确认结果。",
+    }, 500);
 
     return events;
   }
@@ -613,9 +616,12 @@
     }
   }
 
-  function startReplay(runId, prompt) {
+  function startReplay(run, prompt, maxSteps) {
     stopReplay();
+    const runId = run.id;
     const events = buildTrajectory(runId, prompt);
+    run.events = run.events || [];
+    run.reviewId = "";
     let idx = 0;
     const tick = () => {
       if (idx >= events.length) {
@@ -624,7 +630,22 @@
       }
       const item = events[idx];
       idx += 1;
-      emit("agent_event", { run_id: runId, kind: item.kind, ...item.payload });
+      const ev = { run_id: runId, kind: item.kind, ...item.payload, ts: Date.now() / 1000 };
+      if (ev.kind === "user_message" || ev.kind === "thinking") ev.max_steps = maxSteps;
+      if (ev.kind === "status_change") {
+        run.status = ev.status;
+        run.reviewId = ev.review_id || "";
+      }
+      if (ev.kind === "usage") {
+        const prev = run.usage || {};
+        ev.totals = { calls: (prev.calls || 0) + 1 };
+        for (const key of ["prompt_tokens", "completion_tokens", "cached_tokens"]) {
+          ev.totals[key] = (prev[key] || 0) + (ev.turn[key] || 0);
+        }
+        run.usage = ev.totals;
+      }
+      if (!ev.kind.endsWith("_delta")) run.events.push(ev);
+      emit("agent_event", ev);
       const next = events[idx];
       const wait = next ? Math.max(40, Math.min(1400, next.delay - item.delay)) : 0;
       replayTimer = setTimeout(tick, wait);
@@ -816,7 +837,7 @@
       } else {
         run.status = "running";
       }
-      startReplay(runId, body.prompt);
+      startReplay(run, body.prompt, body.max_steps || 20);
       return jsonResponse({ run_id: runId, status: "running", title: run.title, folder_id: run.folder_id });
     }
     if (seg[0] === "api" && seg[1] === "agent" && seg[2] === "runs" && seg[3] && seg.length === 4) {
@@ -835,7 +856,20 @@
         });
         return jsonResponse(clone(run));
       }
-      return jsonResponse({ ...clone(run), messages: [], events: [] });
+      return jsonResponse({ events: [], ...clone(run), messages: [] });
+    }
+    if (route === `/api/agent/runs/${seg[3]}/confirm` && method === "POST") {
+      const run = demo.runs.find((r) => r.id === seg[3]);
+      if (!run) return notFound(route);
+      if (run.status !== "awaiting_review" || body.review_id !== run.reviewId) {
+        return jsonResponse({ detail: "请重新加载演示会话" }, 409);
+      }
+      run.status = "completed";
+      run.reviewId = "";
+      const ev = { run_id: run.id, kind: "status_change", status: run.status, ts: Date.now() / 1000, note: "已确认完成。" };
+      run.events.push(ev);
+      emit("agent_event", ev);
+      return jsonResponse({ run_id: run.id, status: run.status });
     }
     if (seg[0] === "api" && seg[1] === "agent" && seg[2] === "runs" && seg[4] === "stop") {
       stopReplay();

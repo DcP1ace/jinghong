@@ -66,6 +66,7 @@ _ENDPOINTS = [
     "POST /api/agent/start",
     "POST /api/agent/runs/:id/stop",
     "POST /api/agent/runs/:id/resume",
+    "POST /api/agent/runs/:id/confirm",
     "PATCH /api/agent/runs/:id",
     "DELETE /api/agent/runs/:id",
     "POST /api/agent/runs/:id/auto-title",

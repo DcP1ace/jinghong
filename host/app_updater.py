@@ -28,7 +28,7 @@ from typing import Any, Awaitable, Callable
 import httpx
 
 APP_NAME = "jinghong"
-DEFAULT_GITHUB_REPO = "JamesZhaoY/jinghong"
+DEFAULT_GITHUB_REPO = "DcP1ace/jinghong"
 DEFAULT_VERSION = "1.2.5"
 DOCKER_REBUILD_CMD = "git pull && docker compose up -d --build"
 

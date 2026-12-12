@@ -1,6 +1,7 @@
 const state = {
   currentView: "workspace",
   currentRunId: "",
+  reviewId: "",
   vncConnected: false,
   vncSessionId: "",
   selectedBrowserKey: "",
@@ -910,8 +911,8 @@ function renderAppVersionCard(appInfo) {
   if (!appInfo) return;
   const cur = appInfo.current_version ? `v${String(appInfo.current_version).replace(/^v/i, "")}` : "v1.0.2";
   const hasUpd = Boolean(appInfo.update_available && appInfo.latest_version);
-  const relUrl = appInfo.release_url || appInfo.releases_url || "https://github.com/JamesZhaoY/jinghong/releases";
-  const repoLabel = `${appInfo.repo || "JamesZhaoY/jinghong"}/releases`;
+  const relUrl = appInfo.release_url || appInfo.releases_url || "https://github.com/DcP1ace/jinghong/releases";
+  const repoLabel = `${appInfo.repo || "DcP1ace/jinghong"}/releases`;
   const isBusy = Boolean(appInfo.running || appInfo.phase === "reloading");
   const needDockerRebuild = Boolean(appInfo.docker_rebuild_required);
   const supReady = Boolean(appInfo.reload_supervisor_ready);
@@ -1746,11 +1747,15 @@ function updateThreadSubbar() {
     return;
   }
   bar.classList.remove("hidden");
-  const totalBars = 5;
-  const filled = Math.min(totalBars, Math.max(s.steps, s.tools > 0 ? 1 : 0));
-  $("threadSteps").innerHTML =
-    "<em>流程</em>" +
-    Array.from({ length: totalBars }, (_, idx) => `<i${idx < filled ? ' class="done"' : ""}></i>`).join("");
+  const steps = $("threadSteps");
+  steps.textContent = s.maxSteps ? `本轮 ${s.steps} / ${s.maxSteps} 步` : `本轮 ${s.steps} 步`;
+  if (s.maxSteps) {
+    const progress = document.createElement("progress");
+    progress.max = s.maxSteps;
+    progress.value = s.steps;
+    progress.setAttribute("aria-label", "本轮已使用的步数");
+    steps.append(progress);
+  }
   const endTs = s.running ? Date.now() / 1000 : s.endedAt || s.startedAt;
   const dur = s.startedAt ? fmtDuration(Math.max(0, endTs - s.startedAt)) : "";
   const parts = [`${s.tools} 次工具调用`];
@@ -1772,7 +1777,8 @@ function fmtUsageTotals(usage) {
   const p = Number(usage.prompt_tokens || 0);
   const c = Number(usage.completion_tokens || 0);
   if (!p && !c) return `${usage.calls} 次调用 · 用量未上报`;
-  return `↑${fmtTokens(p)} ↓${fmtTokens(c)}`;
+  const missing = usage.unreported_calls ? ` · ${usage.unreported_calls} 次未上报` : "";
+  return `会话累计 ↑${fmtTokens(p)} ↓${fmtTokens(c)}${missing}`;
 }
 
 setInterval(() => {
@@ -1951,6 +1957,12 @@ function ensureToolGroup(turn) {
 function setComposerStatus(dotCls, text) {
   $("runStatusDot").className = dotCls ? `dot ${dotCls}` : "dot";
   $("runStatusText").textContent = text;
+  $("runStatusText").title = text;
+}
+
+function setReview(reviewId = "") {
+  state.reviewId = reviewId;
+  $("btnConfirmReview").classList.toggle("hidden", !reviewId);
 }
 
 function setRunStatePill(status) {
@@ -1958,6 +1970,8 @@ function setRunStatePill(status) {
     idle: { dot: "", label: "空闲" },
     running: { dot: "ok", label: "执行中" },
     waiting_for_human: { dot: "warn", label: "等待人工" },
+    awaiting_review: { dot: "warn", label: "待确认" },
+    limit_reached: { dot: "warn", label: "已达上限" },
     completed: { dot: "ok", label: "已完成" },
     stopped: { dot: "", label: "已停止" },
     error: { dot: "err", label: "异常" },
@@ -2165,6 +2179,10 @@ function renderAgentEvent(ev, isReplay = false) {
   const col = ensureStreamCol();
 
   if (ev.kind === "user_message") {
+    setReview();
+    Object.assign(state.runStats, {
+      steps: 0, maxSteps: ev.max_steps || 0, tools: 0, startedAt: ev.ts, endedAt: 0, running: true,
+    });
     if (state.activeAssistantTurn) {
       hideTurnThinking(state.activeAssistantTurn);
       state.activeAssistantTurn = null;
@@ -2195,6 +2213,7 @@ function renderAgentEvent(ev, isReplay = false) {
   }
 
   if (ev.kind === "thinking") {
+    if (ev.max_steps) state.runStats.maxSteps = ev.max_steps;
     state.runStats.steps = Math.max(state.runStats.steps, Number(ev.step || 1));
     state.runStats.running = true;
     updateThreadSubbar();
@@ -2406,24 +2425,25 @@ function renderAgentEvent(ev, isReplay = false) {
 
   if (ev.kind === "status_change") {
     if (state.activeAssistantTurn) hideTurnThinking(state.activeAssistantTurn);
+    setReview(ev.status === "awaiting_review" ? ev.review_id : "");
     const labelMap = {
-      completed: "就绪 · 任务已完成",
-      stopped: "已手动停止当前任务",
+      awaiting_review: "请核对本轮结果",
+      limit_reached: "已达本轮步数上限",
+      completed: "已完成",
+      stopped: "本轮已停止",
       running: "任务执行中…",
     };
     const rawNote = typeof ev.note === "string" ? ev.note.trim() : "";
-    const isStepCap = /max_steps|最大执行步数|步数上限/i.test(rawNote);
+    const isStepCap = ev.status === "limit_reached" || /max_steps|最大执行步数|步数上限/i.test(rawNote);
     setRunStatePill(ev.status);
     setComposerStatus(
-      isStepCap ? "warn" : ev.status === "completed" || ev.status === "running" ? "ok" : "",
+      isStepCap || state.reviewId ? "warn" : ev.status === "completed" || ev.status === "running" ? "ok" : "",
       rawNote || labelMap[ev.status] || `状态：${ev.status}`
     );
     if (rawNote) {
       const turn = ensureAssistantTurn(ev);
       const notice = document.createElement("div");
-      // A completed run is not an error: only a step-cap or a hard stop deserves the
-      // error styling; a normal completion reads better as a quiet note.
-      const isError = isStepCap || ev.status === "stopped" || ev.status === "error";
+      const isError = ev.status === "stopped" || ev.status === "error";
       notice.className = isError ? "turn-error-card" : "turn-note-card";
       notice.textContent = isStepCap
         ? `提示：${rawNote}`
@@ -2433,7 +2453,7 @@ function renderAgentEvent(ev, isReplay = false) {
       appendNodeToTurn(turn, notice);
       maybeScrollChat(false);
     }
-    if (ev.status === "completed" || ev.status === "stopped") {
+    if (["completed", "stopped", "limit_reached", "awaiting_review"].includes(ev.status)) {
       state.runStats.running = false;
       updateThreadSubbar();
       $("btnStopRun").classList.add("hidden");
@@ -2501,6 +2521,7 @@ async function sendPrompt() {
       body: {
         prompt,
         provider_id: $("studioProviderSelect").value,
+        max_steps: Number($("maxSteps").value),
         run_id: targetRunId,
         folder_id: isNewRun ? savedPendingFolder : "",
       },
@@ -2548,6 +2569,7 @@ $("agentPromptInput").addEventListener("keydown", (e) => {
 });
 
 function resetChatState() {
+  setReview();
   Object.values(state.streamingBubbles || {}).forEach((bubble) => {
     if (bubble && bubble._raf) {
       cancelAnimationFrame(bubble._raf);
@@ -2658,17 +2680,39 @@ function finalizeAbortedFrontendState() {
   });
 }
 
+$("btnConfirmReview").addEventListener("click", async () => {
+  const rid = state.currentRunId;
+  const reviewId = state.reviewId;
+  if (!rid || !reviewId) return;
+  const btn = $("btnConfirmReview");
+  btn.disabled = true;
+  try {
+    await api(`/api/agent/runs/${encodeURIComponent(rid)}/confirm`, {
+      method: "POST", body: { review_id: reviewId },
+    });
+    // If the WebSocket was offline, pick up the committed state via HTTP.
+    if (state.currentRunId === rid && state.reviewId === reviewId) await window.loadRun(rid);
+    refreshRecentRuns();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 $("btnStopRun").addEventListener("click", async () => {
   if (!state.currentRunId) return;
   const btn = $("btnStopRun");
   btn.disabled = true;
   setComposerStatus("warn", "正在中止当前会话及沙盒动作…");
+  const rid = state.currentRunId;
   try {
-    await api(`/api/agent/runs/${encodeURIComponent(state.currentRunId)}/stop`, { method: "POST" });
-  } catch (e) {
-    toast(e.message, true);
-  } finally {
-    btn.disabled = false;
+    const res = await api(`/api/agent/runs/${encodeURIComponent(rid)}/stop`, { method: "POST" });
+    if (rid !== state.currentRunId) return;
+    if (res.status !== "stopped") {
+      await window.loadRun(rid);
+      return;
+    }
     btn.classList.add("hidden");
     state.runStats.running = false;
     updateThreadSubbar();
@@ -2678,6 +2722,11 @@ $("btnStopRun").addEventListener("click", async () => {
     setRunStatePill("stopped");
     setComposerStatus("", "已停止当前会话及进行中的动作");
     refreshRecentRuns();
+  } catch (e) {
+    if (rid === state.currentRunId) setComposerStatus("err", "停止失败，请重试");
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -2940,6 +2989,8 @@ function describeRunSub(run) {
   const stMap = {
     running: "执行中",
     waiting_for_human: "等待人工",
+    awaiting_review: "待确认",
+    limit_reached: "已达上限",
     completed: "已完成",
     stopped: "已停止",
     error: "异常",
@@ -2951,7 +3002,7 @@ function describeRunSub(run) {
 
 function sessStatusClass(status) {
   if (status === "running") return "running";
-  if (status === "waiting_for_human") return "waiting";
+  if (["waiting_for_human", "awaiting_review", "limit_reached"].includes(status)) return "waiting";
   if (status === "completed") return "done";
   if (status === "error") return "error";
   return "";
@@ -3608,12 +3659,14 @@ window.loadRun = async (rid) => {
     }
     setRunStatePill(data.status || "idle");
     const stLabels = {
-      completed: "就绪 · 任务已完成",
+      awaiting_review: "核对结果后可确认完成或补充要求",
+      limit_reached: "已达本轮步数上限，可发送新指令",
+      completed: "已完成",
       stopped: "已停止",
       error: "执行异常中止",
       waiting_for_human: "等待人工 · 页面交互",
     };
-    const dotCls = data.status === "completed" ? "ok" : data.status === "waiting_for_human" ? "warn" : data.status === "error" ? "err" : "";
+    const dotCls = data.status === "completed" ? "ok" : sessStatusClass(data.status) === "waiting" ? "warn" : data.status === "error" ? "err" : "";
     setComposerStatus(dotCls, stLabels[data.status] || `状态：${data.status}`);
   } else {
     $("btnStopRun").classList.remove("hidden");

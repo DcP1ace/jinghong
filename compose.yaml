@@ -77,10 +77,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      # Bound to all interfaces by default so phones and other LAN devices can reach
-      # the console at http://<this machine's LAN IP>:10000 with no reverse proxy.
-      # Set WORKBENCH_BIND=127.0.0.1 to keep it host-only.
-      - "${WORKBENCH_BIND:-0.0.0.0}:${WORKBENCH_PORT:-10000}:10000"
+      # Keep the console local unless the owner explicitly configures another bind address.
+      - "${WORKBENCH_BIND:-127.0.0.1}:${WORKBENCH_PORT:-10000}:10000"
     cap_drop:
       - ALL
     security_opt:
@@ -93,11 +91,10 @@ services:
       JINGHONG_RUNTIME_DIR: "/app/data/app_runtime"
       WORKBENCH_GATEWAY_URL: "http://proxy-gateway:10001"
       WORKBENCH_INTERNAL_TOKEN: "${WORKBENCH_INTERNAL_TOKEN:-autowb-local-dev-token}"
-      JINGHONG_GITHUB_REPO: "${JINGHONG_GITHUB_REPO:-JamesZhaoY/jinghong}"
+      JINGHONG_GITHUB_REPO: "${JINGHONG_GITHUB_REPO:-DcP1ace/jinghong}"
       JINGHONG_GITHUB_TOKEN: "${JINGHONG_GITHUB_TOKEN:-}"
 
-  # Optional HTTPS reverse proxy. Off by default: on a LAN, plain HTTP to the host IP
-  # just works, so there is nothing to install or trust.
+  # Optional HTTPS reverse proxy. Off by default.
   #
   # Enable it only when you want TLS — a public domain (real Let's Encrypt cert) or a
   # deliberately encrypted LAN link:

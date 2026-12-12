@@ -226,7 +226,7 @@
           </header>
 
           <div class="subbar hidden" id="threadSubbar">
-            <div class="steps" id="threadSteps"><em>流程</em><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="steps" id="threadSteps" title="当前轮次的主模型调用步数"></div>
             <span class="mono" id="threadMetaCounter">0 次工具调用</span>
           </div>
 
@@ -278,9 +278,18 @@
               <div class="comp-mode hidden" id="composerModeHint"><i class="dot warn"></i><span>正在等待人工操作 · 回复内容将直接回灌给智能体</span></div>
               <textarea class="comp-in" id="agentPromptInput" rows="1" placeholder="输入下一步网页自动化或沙盒指令…"></textarea>
               <div class="comp-f">
-                <span class="comp-status" id="runStatusWrap"><i class="dot" id="runStatusDot"></i><span id="runStatusText">就绪 · 空闲</span></span>
+                <span class="comp-status" id="runStatusWrap" role="status"><i class="dot" id="runStatusDot"></i><span id="runStatusText">就绪 · 空闲</span></span>
                 <span class="spacer"></span>
-                <span class="comp-kbd"><kbd>Enter</kbd> 发送 <kbd>⇧Enter</kbd> 换行</span>
+                <label class="step-budget" title="每次发送指令时应用。一步指一次主模型调用，可能包含多个工具。">
+                  <span>每轮上限</span>
+                  <select id="maxSteps" aria-label="下一轮主模型调用步数上限">
+                    <option value="5">5 步</option>
+                    <option value="10">10 步</option>
+                    <option value="20" selected>20 步</option>
+                    <option value="50">50 步</option>
+                  </select>
+                </label>
+                <button type="button" class="btn sm hidden review-action" id="btnConfirmReview">确认完成</button>
                 <button type="button" class="btn danger sm hidden" id="btnStopRun">停止</button>
                 <button type="button" class="send" id="btnSendPrompt" aria-label="发送" title="发送 (Enter)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -527,7 +536,7 @@
 
           <div class="card">
             <div class="card-h">
-              <span>产品版本 <em>GitHub Releases · 免重打镜像热更新 · JamesZhaoY/jinghong</em></span>
+              <span>产品版本 <em>GitHub Releases · 免重打镜像热更新 · DcP1ace/jinghong</em></span>
               <span class="rt-upd-badge hidden" id="appUpdHeaderBadge">有新版本</span>
             </div>
 
@@ -548,7 +557,7 @@
                 </div>
                 <div class="row">
                   <span class="k">发布页</span>
-                  <a class="rt-link" id="appRepoLink" href="https://github.com/JamesZhaoY/jinghong/releases" target="_blank" rel="noopener noreferrer">github.com/JamesZhaoY/jinghong/releases</a>
+                  <a class="rt-link" id="appRepoLink" href="https://github.com/DcP1ace/jinghong/releases" target="_blank" rel="noopener noreferrer">github.com/DcP1ace/jinghong/releases</a>
                   <span class="k" id="appVerSub"></span>
                 </div>
                 <div class="rt-docker-warn hidden" id="appDockerWarn"></div>
@@ -559,7 +568,7 @@
                 <button type="button" class="btn ghost sm hidden" id="btnRollbackApp">回滚</button>
                 <button type="button" class="btn ghost sm" id="btnCheckAppUpdate">检查版本</button>
                 <button type="button" class="btn sm upd-btn hidden" id="btnApplyAppUpdate">立即更新</button>
-                <a class="btn ghost sm" id="appReleaseBtn" href="https://github.com/JamesZhaoY/jinghong/releases" target="_blank" rel="noopener noreferrer">Release ↗</a>
+                <a class="btn ghost sm" id="appReleaseBtn" href="https://github.com/DcP1ace/jinghong/releases" target="_blank" rel="noopener noreferrer">Release ↗</a>
               </div>
             </div>
           </div>
@@ -641,7 +650,7 @@
               <span>更新记录 <em>CHANGELOG.md · 随版本发布</em></span>
               <div class="sec-card-actions">
                 <button type="button" class="btn ghost sm" id="btnToggleChangelog">收起</button>
-                <a class="btn ghost sm" id="changelogRepoLink" href="https://github.com/JamesZhaoY/jinghong/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">完整记录 ↗</a>
+                <a class="btn ghost sm" id="changelogRepoLink" href="https://github.com/DcP1ace/jinghong/blob/upgrade/v1.3/CHANGELOG.md" target="_blank" rel="noopener noreferrer">完整记录 ↗</a>
               </div>
             </div>
             <div class="changelog-body" id="changelogBody">

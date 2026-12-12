@@ -19,7 +19,8 @@ if [ ! -f "${ENV_FILE}" ]; then
   if [ -f "${TOKEN_FILE}" ]; then
     TOKEN_VAL="$(cat "${TOKEN_FILE}")"
   else
-    TOKEN_VAL="awb_$(LC_ALL=C tr -dc 'A-Za-z0-9_-' </dev/urandom | head -c 40)"
+    # A finite read avoids SIGPIPE from tr | head under set -o pipefail.
+    TOKEN_VAL="awb_$(od -An -N 32 -tx1 /dev/urandom | tr -d '[:space:]')"
   fi
   umask 077
   printf 'WORKBENCH_INTERNAL_TOKEN=%s\nWORKBENCH_BIND=%s\nWORKBENCH_PORT=%s\n' "${TOKEN_VAL}" "${BIND}" "${PORT}" > "${ENV_FILE}"

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JamesZhaoY/jinghong/releases"><img src="https://img.shields.io/github/v/release/JamesZhaoY/jinghong?style=flat-square&color=6d7cff" alt="Latest Release" /></a>
+  <a href="https://github.com/DcP1ace/jinghong/releases"><img src="https://img.shields.io/badge/Fork-v1.3.0-6d7cff?style=flat-square" alt="Fork v1.3.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-35d39b?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Docker-3--Container%20Isolated-35d39b?style=flat-square" alt="Docker 3-Container" />
   <img src="https://img.shields.io/badge/Sandbox-Air--Gapped%20Internal%20Net-0d0f14?style=flat-square" alt="Air-Gapped Sandbox" />
@@ -22,7 +22,18 @@
 
 ---
 
-## 在线演示
+## v1.3.0 · 任务确认与用量管理
+
+本分支基于 [JamesZhaoY/jinghong v1.2.5](https://github.com/JamesZhaoY/jinghong/tree/v1.2.5)，保留原有界面与三个核心容器。
+
+- 发送前可选择每轮 5、10、20 或 50 步。上方进度条显示本轮已用步数。
+- 收到答复后，请检查结果并点击「确认完成」。也可以直接补充要求。步数耗尽时会显示「已达上限」。
+- 重新打开会话后继续累计主模型用量。用量缺失的调用会单独标注。
+- 首次部署默认只允许本机访问。旧配置中的显式绑定地址和更新源仍然有效。
+
+[架构拆解、状态变化与测试说明](docs/upgrade-v1.3.md) · [更新记录](CHANGELOG.md)
+
+## 上游在线演示（不含本分支改动）
 
 **<https://jameszhaoy.github.io/jinghong/>**
 
@@ -32,7 +43,7 @@
 
 这是一个**纯静态页面**，所有接口由页面内的 mock 提供，不会连接 Docker、代理、邮箱或任何模型，
 也不会向任何服务器发送数据。它由 `tools/build_demo.py` 在 CI 中从 `web/` 直接生成部署，
-与真实界面同源，不存在第二份 UI。
+上游演示展示原版功能。本分支的回放也支持点击「确认完成」，构建方法见上方测试说明。
 
 > 演示页只是界面预览。真正的隔离、代理对齐、热更新等能力需要在本地用 Docker 启动。
 
@@ -41,13 +52,13 @@
 ## 核心特性
 
 1. **纯 Docker 三容器一键启动与严格沙盒隔离 (`compose.yaml`)**
-   - **`jinghong-web` (`0.0.0.0:10000`)**：Web 控制台与 AI 编排控制面，持有 `0600` 密钥库与 SQLite 会话状态（`./data`），不挂载 `docker.sock`。
+   - **`jinghong-web` (`127.0.0.1:10000`)**：Web 控制台与 AI 编排控制面，持有 `0600` 密钥库与 SQLite 会话状态（`./data`），不挂载 `docker.sock`。
    - **`jinghong-sandbox`（纯内网隔离）**：运行于 `internal: true` Docker 隔离网络，无默认公网网卡路由、无法直连宿主机回环服务、`cap_drop: [ALL]`、以非特权用户 (`uid=1000`) 运行。所有工作文件、脚本与抓包产物严格限定在沙盒内部空间 `/sandbox`（`./data/sandbox_root`）内。
    - **`jinghong-gateway`**：多协议代理池与沙盒内部通信桥接网关，内置私网 SSRF 阻断防护。
 
 2. **Camoufox & REA 双运行时按需初始化与持久化复用**
    - 镜像构建阶段不打包 1GB+ 浏览器本体或 REA 依赖，重构镜像秒级完成；首次运行或升级时在「系统设置 → 版本与环境」按需拉取至宿主机 `data/` 持久卷（`data/camoufox_cache`、`data/rea_env`），磁盘缓存保留即可跨镜像重建自动加载，REA 支持无重启原子热切换。
-   - 内置 **产品版本检查与更新入口**，直接对接 [GitHub Releases](https://github.com/JamesZhaoY/jinghong/releases)，支持一键检查新版本与直达发布页。
+   - 内置 **产品版本检查与更新入口**，直接对接 [GitHub Releases](https://github.com/DcP1ace/jinghong/releases)，支持一键检查新版本与直达发布页。
 
 3. **Camoufox 1440×900 高清实时屏幕 + 多协议代理池 (`gateway/proxy_pool_server.py`)**
    - 支持自定义导入 `HTTP` / `HTTPS` / `SOCKS5` / `SOCKS5h` / `SOCKS4` / `SOCKS4a` 代理池，支持顺序轮换 / 随机抽取与无代理直连测试模式。
@@ -57,7 +68,7 @@
    - 无需启动外部邮桌服务，原生集成 **Hotmail / Outlook (Microsoft Graph OAuth2 自动轮换 Refresh Token)** 与 **iCloud 邮箱 / 隐藏邮箱 (官方 IMAP SSL 应用专用密码 / 固定取件链接 / 可选 [iCloud Prime](https://github.com/JamesZhaoY/icloud-prime))**，支持收件箱 + 垃圾箱同步取件、自动提取验证码、一键填入会话与防提示词注入清洗。
 
 5. **多协议流式 AI 引擎与现代交互控制台 (`host/llm_gateway.py`)**
-   - 原生支持 `OpenAI Chat`、`OpenAI Responses`、`Anthropic Messages`、`Google Gemini Native` 四大协议实时流式回复、Tool Calling、无限轮次自主执行与一键拉取远端模型清单。
+   - 原生支持 `OpenAI Chat`、`OpenAI Responses`、`Anthropic Messages`、`Google Gemini Native` 四大协议实时流式回复、Tool Calling、分轮执行与结果确认与一键拉取远端模型清单。
    - 深浅双主题切换（`⌘J`）、全局命令面板（`⌘K`）、可折叠/拖拽调宽的会话侧栏、目录分组拖拽、两阶段自动默认命名与一键「智能命名」、工作空间文件在线预览 / 复制路径 / 下载 / 安全删除。
 
 ---
@@ -112,7 +123,7 @@ flowchart LR
 
 | 容器 | 镜像 | 所属网络 | 权限与安全加固 | 核心职责 |
 | :--- | :--- | :--- | :--- | :--- |
-| `jinghong-web` | `jinghong/web:v1` | `egress_net` | `cap_drop: [ALL]`、`no-new-privileges`、无 `docker.sock`、默认绑定 `0.0.0.0:10000`（可改回 `127.0.0.1`） | Web 控制台静态与 API 服务、AI 编排状态机、多协议 LLM 网关、内置双引擎邮箱、Camoufox/REA 运行时下载器、SQLite 与 `0600` 密钥库 |
+| `jinghong-web` | `jinghong/web:v1` | `egress_net` | `cap_drop: [ALL]`、`no-new-privileges`、无 `docker.sock`、默认绑定 `127.0.0.1:10000` | Web 控制台静态与 API 服务、AI 编排状态机、多协议 LLM 网关、内置双引擎邮箱、Camoufox/REA 运行时下载器、SQLite 与 `0600` 密钥库 |
 | `jinghong-gateway` | `jinghong/gateway:v1` | `egress_net` + `sandbox_net` | `cap_drop: [ALL]`、`no-new-privileges`、私网/回环 SSRF 拦截 | 桥接 `workbench` 与 `sandbox` 的 HTTP RPC 与 noVNC WebSocket；托管 16 路本地代理槽位（`:19001–19016`）并按需探测出口 GeoIP |
 | `jinghong-sandbox` | `jinghong/sandbox:v1` | 仅 `sandbox_net`（`internal: true`） | `cap_drop: [ALL]`、`no-new-privileges`、非特权 `uid=1000`、`mem_limit: 4g`、`shm_size: 4gb`、无公网默认路由 | 每会话/多实例独立 `Xvfb + Fluxbox + x11vnc` 与 Camoufox 隐身浏览器进程、HAR 1.2 & JS/WASM 产物采集、REA MCP 常驻逆向引擎、受限 `/sandbox` 文件与 Python 执行 |
 
@@ -174,9 +185,9 @@ jinghong/
 - **居中滚动防粘性顶栏遮挡**：`camoufox_driver.py` 在执行点击与输入前通过 `scrollIntoView({block: 'center', inline: 'center'})` 将目标滚动到视口中央，避免固定顶栏/底栏拦截指针事件；输入框若仍遇浮层拦截则自动回退 `focus()` 聚焦输入，并带 React/Vue 受控组件回读校验。
 - **Camoufox → REA 离线桥接**：因 Camoufox 底层为 Firefox Juggler（而非 Chromium CDP），浏览过程中内置采集器会实时落盘 `network.har`（HAR 1.2）与前端 `web_bundle/`（JS/SourceMap/WASM）；调用 `browser_export_artifacts` 刷盘后，REA 即可在断网沙盒内离线执行模块图还原、网络抓包剖析与 AgentEnv 环境构建，并基于 `parent_evidence_id` 分页钻取避免上下文膨胀。
 
-### 4. 流式多协议 AI 编排、无限轮次与极简 HITL
+### 4. 流式多协议 AI 编排、步数限制与人工接管
 - **四协议归一化流式网关**：`UnifiedLLMGateway` 将 `openai_chat`、`openai_responses`、`anthropic_messages`、`gemini_native` 四套协议的文本流、深度思考（Reasoning）流、Tool Call 组装与远端 `/models` 拉取统一抽象为一套内部事件模型，经 WebSocket `/ws/events` 实时推送至前端。
-- **默认无轮次上限**：`max_steps` 默认为 `0`（不限轮次），任务会持续推进直至模型给出最终答复或用户手动点击「停止」；同时在内存中对超长运行的事件窗口做自动裁剪（超 600 条保留最近 400 条），防止长任务内存堆积。
+- **每轮步数限制**：`max_steps` 默认 20，旧客户端传入 0 也采用此默认值。达到上限后需人工发起下一轮。
 - **自主执行优先 + 人机验证先自行解决**：提示词明确要求常规点击、表单提交、重试、沙盒操作及邮箱验证码提取全部自主端到端完成，非必需不得私自移交人工；沙盒快照层对人机验证标题与可见挑战 `iframe` 做只读被动检测（`human_verification_required`）后，先指引模型自行尝试解决（勾选验证控件/可读的内联验证/拦截页重载后重新快照），确认确属无法自行完成（不可解的 Turnstile/hCaptcha/reCAPTCHA 交互网格、外部短信/2FA、QR/Passkey、支付）才调用 `browser_wait_for_human` 请求人工在 noVNC 实时画面操作后恢复执行。
 
 ### 5. 双引擎内置邮箱与提示词注入防护
@@ -397,7 +408,7 @@ Environment & Capabilities:
 ## 快速启动（纯 Docker 一键启动）
 
 ```bash
-git clone https://github.com/JamesZhaoY/jinghong.git
+git clone --branch upgrade/v1.3 https://github.com/DcP1ace/jinghong.git
 cd jinghong
 ./start.sh
 ```
@@ -408,7 +419,7 @@ cd jinghong
 docker compose up -d --build
 ```
 
-启动完成后打开浏览器访问：**http://localhost:10000**（局域网设备用 `http://<本机IP>:10000`）
+启动完成后打开浏览器访问：**http://localhost:10000**。
 
 停止全部容器：
 
@@ -444,18 +455,7 @@ docker exec jinghong-web python -m host.auth reset-password 新密码
 
 ### 手机 / 局域网访问
 
-**直接用 IP 就行，不需要任何配置：**
-
-```text
-http://192.168.1.5:10000
-```
-
-控制台默认监听 `0.0.0.0:10000`，同一局域网内的手机、平板、其他电脑打开上面这个地址即可。
-把 `<IP>` 换成本机的局域网地址（`ipconfig` 里「IPv4 地址」那一行）。
-
-首次打开要求设置管理员密码，之后正常登录。
-
-> 只想让本机访问的话，在 `.env` 里设 `WORKBENCH_BIND=127.0.0.1`。
+默认仅监听 `127.0.0.1:10000`，请先在本机设置管理员密码。已有安装请检查 `.env` 中的 `WORKBENCH_BIND`。局域网访问需要另行配置网络与访问控制，建议使用 HTTPS。
 
 ### 需要 HTTPS 时（可选）
 
@@ -487,7 +487,7 @@ docker compose --profile https up -d
 
 ## 版本更新（免重建镜像一键热更新）
 
-在 Web 控制台进入 **系统设置 → 版本与环境**（或点击左上角版本号标签 / 按 `⌘K` 搜索「版本与环境」），点击 **检查版本** 即可检测 [GitHub Releases](https://github.com/JamesZhaoY/jinghong/releases) 最新发布：
+在 Web 控制台进入 **系统设置 → 版本与环境**（或点击左上角版本号标签 / 按 `⌘K` 搜索「版本与环境」），点击 **检查版本** 即可检测 [GitHub Releases](https://github.com/DcP1ace/jinghong/releases) 最新发布：
 
 - **常规业务 / UI / 提示词 / 沙盒逻辑更新**：无需重新构建 Docker 镜像，直接点击 **立即更新** 即可在线下载发布包、自动校验 Docker 指纹与 Python 语法、原子切换 `data/app_runtime/current` 并依次平滑热重载 `sandbox → proxy-gateway → workbench`，完成后页面自动刷新生效；如需撤销可直接点击 **回滚** 一键切回上一版本或镜像内置基线。
 - **涉及 Docker / 系统或 Python 依赖变更的版本**：更新器会自动识别变更文件（如 `compose.yaml`、`docker/Dockerfile.*`、`docker/requirements-*.txt`）并拦截原地热更新，此时在宿主机执行 `git pull && docker compose up -d --build` 即可（重启后容器会自动识别新版镜像并跳过旧热更新覆盖卷）。
