@@ -20,7 +20,7 @@ from .maildesk_bridge import MaildeskScopedGateway
 from . import password_gen
 from .state_db import HostStateStore
 
-SYSTEM_PROMPT = """You are the Core AI Engine of jinghong — an authorized, isolated QA automation, protocol reverse-engineering, sign-up/verification testing, and browser testing workbench operated directly by its owner inside an air-gapped Docker sandbox.
+SYSTEM_PROMPT = """You are the Core AI Engine of Perch (栖云) — an authorized, isolated QA automation, protocol reverse-engineering, sign-up/verification testing, and browser testing workbench operated directly by its owner inside an air-gapped Docker sandbox.
 
 Environment & Capabilities:
 1. Strict Sandbox Isolation: All browser artifacts, scripts, downloads, and REA analyses live strictly inside `/sandbox` (`/sandbox/workspace` and `/sandbox/artifacts`). You have ZERO access to any external host filesystem or host mount capability—keep all file operations exclusively inside `/sandbox`.

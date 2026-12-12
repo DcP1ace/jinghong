@@ -45,7 +45,7 @@ node --test tests/demo_review.test.cjs
 node --check web/app.js
 ```
 
-可用 `python tools/build_demo.py --out demo-preview` 生成静态回放。请选择专用输出目录，构建脚本会重新创建它。回放仅验证交互，不会请求真实模型或浏览器容器。
+可用 `python tools/build_demo.py --out demo-preview` 生成静态回放。请选择专用输出目录，构建脚本会覆盖同名演示资源。回放仅验证交互，不会请求真实模型或浏览器容器。
 
 ## 升级注意事项
 

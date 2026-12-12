@@ -97,7 +97,7 @@ async function api(path, options = {}) {
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      "X-Requested-With": "jinghong",
+      "X-Requested-With": "perch",
       ...(options.headers || {}),
     },
   };
@@ -521,16 +521,16 @@ const SIDEBAR_WIDTH_KEY = "jh.sidebarWidth";
 function updateDocumentTitle() {
   const v = state.currentView;
   if (v === "space") {
-    document.title = "工作空间 · jinghong";
+    document.title = "工作空间 · 栖云 · Perch";
   } else if (v === "mail") {
-    document.title = "邮箱管理 · jinghong";
+    document.title = "邮箱管理 · 栖云 · Perch";
   } else if (v === "settings") {
-    document.title = "系统设置 · jinghong";
+    document.title = "系统设置 · 栖云 · Perch";
   } else if (state.currentRunId) {
     const t = ($("activeRunTitle")?.textContent || "").trim();
-    document.title = t && t !== "新任务" ? `${t} · jinghong` : "jinghong";
+    document.title = t && t !== "新任务" ? `${t} · 栖云 · Perch` : "栖云 · Perch";
   } else {
-    document.title = "jinghong";
+    document.title = "栖云 · Perch";
   }
 }
 
@@ -765,10 +765,10 @@ function formatLogLineHtml(line) {
   let rest = m ? m[2] : s;
 
   let tagHtml = "";
-  const tm = rest.match(/^\[(jinghong|camoufox|rea|node)\]\s*(.*)$/i);
+  const tm = rest.match(/^\[(perch|camoufox|rea|node)\]\s*(.*)$/i);
   if (tm) {
     const tag = tm[1].toLowerCase();
-    const cls = tag === "camoufox" ? "tag-cam" : tag === "rea" ? "tag-rea" : tag === "jinghong" ? "tag-app" : "tag-node";
+    const cls = tag === "camoufox" ? "tag-cam" : tag === "rea" ? "tag-rea" : tag === "perch" ? "tag-app" : "tag-node";
     tagHtml = `<span class="${cls}">[${esc(tag)}]</span> `;
     rest = tm[2];
   }
@@ -892,7 +892,7 @@ function waitForAppReloadComplete(prevVersion = "", prevReleaseId = "") {
       if (changed || sawRestartOrChange) {
         _appReloadWaitActive = false;
         const verLabel = info.current_version ? `v${String(info.current_version).replace(/^v/i, "")}` : "";
-        toast(`jinghong 已切换至 ${verLabel || "目标版本"}，正在刷新页面…`);
+        toast(`栖云已切换至 ${verLabel || "目标版本"}，正在刷新页面…`);
         setTimeout(() => window.location.reload(), 650);
         return;
       }
@@ -925,7 +925,7 @@ function renderAppVersionCard(appInfo) {
     brandBtn.classList.toggle("has-upd", hasUpd);
     brandBtn.title = hasUpd
       ? `发现新版本 v${appInfo.latest_version}，点击前往版本与环境`
-      : `jinghong ${cur} · 点击检查仓库 Release 更新`;
+      : `Perch ${cur} · 点击检查仓库 Release 更新`;
   }
 
   $("rtApp").classList.toggle("has-upd", hasUpd);
@@ -1119,7 +1119,7 @@ function renderRuntimeSummary(cf, rea, appInfo = null) {
     if (appInfo) {
       const modeDesc = appInfo.runtime_mode === "overlay" ? "热更新覆盖卷" : "镜像基线";
       defaultLines.push(
-        `[jinghong] 当前版本 v${appInfo.current_version}（${modeDesc}）· Release 源 github.com/${appInfo.repo}/releases`
+        `[perch] 当前版本 v${appInfo.current_version}（${modeDesc}）· Release 源 github.com/${appInfo.repo}/releases`
       );
     }
     if (cf.installed) {
@@ -1249,11 +1249,11 @@ async function triggerCheckAppUpdate() {
     } else if (appInfo.update_available && appInfo.can_hot_update) {
       toast(`发现新版本 v${appInfo.latest_version}，可点击「立即更新」在线热更新`);
     } else if (appInfo.update_available) {
-      toast(`发现 jinghong 新版本 v${appInfo.latest_version}`);
+      toast(`发现 栖云新版本 v${appInfo.latest_version}`);
     } else if (appInfo.check_error) {
       toast(appInfo.check_error);
     } else {
-      toast(`jinghong 已是最新版本 v${appInfo.current_version}`);
+      toast(`栖云已是最新版本 v${appInfo.current_version}`);
     }
   } catch (e) {
     toast(e.message, true);
@@ -1274,7 +1274,7 @@ async function triggerApplyAppUpdate() {
     });
     state.runtimeData.app = res;
     renderAppVersionCard(res);
-    toast(`开始在线热更新 jinghong ${tag || ""}（无需重打镜像）`);
+    toast(`开始在线热更新 Perch ${tag || ""}（无需重打镜像）`);
     refreshReaStatus();
   } catch (e) {
     toast(e.message, true);
@@ -1285,7 +1285,7 @@ async function triggerApplyAppUpdate() {
 async function triggerRollbackApp() {
   const appInfo = state.runtimeData.app || {};
   const targetVer = appInfo.rollback_target_version ? `v${appInfo.rollback_target_version}` : "上一版本";
-  if (!window.confirm(`确认回滚 jinghong 至 ${targetVer} 并热重载沙盒、网关与控制台服务吗？`)) return;
+  if (!window.confirm(`确认回滚 Perch 至 ${targetVer} 并热重载沙盒、网关与控制台服务吗？`)) return;
   state.runtimeLogCleared = false;
   try {
     const res = await api("/api/system/app/rollback", {
@@ -1894,10 +1894,10 @@ function ensureAssistantTurn(ev) {
   const modelText = ev.model || getSelectedModelLabel();
   const metaLine = modelText ? `${modelText} · ${fmtTime(ev.ts)}` : fmtTime(ev.ts);
   wrap.innerHTML = `
-    <div class="avatar a"><img class="logo-img" src="/static/assets/logo.svg" alt="jinghong" /></div>
+    <div class="avatar a"><img class="logo-img" src="/static/assets/logo.svg" alt="栖云" /></div>
     <div class="t-body">
       <div class="t-headline">
-        <span class="t-who">jinghong</span>
+        <span class="t-who">栖云 · Perch</span>
         <span class="t-meta">${esc(metaLine)}</span>
         <button type="button" class="turn-mini-btn copy-turn-btn hidden">复制回复</button>
       </div>
@@ -2117,7 +2117,7 @@ function exitHitlWaiting(submittedNote = "") {
   state.hitlReason = "";
   $("hitlBanner").classList.add("hidden");
   $("btnToggleLiveStage").classList.remove("primary");
-  $("agentPromptInput").placeholder = "输入下一步网页自动化或沙盒指令…";
+  $("agentPromptInput").placeholder = "描述想完成的任务…";
   $("composerModeHint").classList.add("hidden");
   $("composerBox").classList.remove("hitl");
   syncStagePowerState();
@@ -4203,7 +4203,7 @@ $("btnCreatePrimeAlias").addEventListener("click", async () => {
   try {
     const r = await api("/api/mail/icloud/prime/create", {
       method: "POST",
-      body: { account_id: accId, label: "jinghong" },
+      body: { account_id: accId, label: "perch" },
     });
     if (r.email) {
       await copyText(r.email);
@@ -4737,7 +4737,7 @@ function buildCmdItems() {
     { g: "操作", name: "切换深浅主题", k: "⌘J", run: () => $("btnThemeToggle").click() },
     {
       g: "操作",
-      name: "版本与环境（jinghong / Camoufox / REA 更新）",
+      name: "版本与环境（Perch / Camoufox / REA 更新）",
       k: "",
       run: () => {
         switchView("settings");
@@ -5079,7 +5079,7 @@ async function doLogout() {
     await fetch("/api/auth/logout", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "X-Requested-With": "jinghong" },
+      headers: { "X-Requested-With": "perch" },
     });
   } catch (e) {
     /* navigate anyway — the server-side session may already be gone */

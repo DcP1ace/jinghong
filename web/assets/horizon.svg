@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 236" fill="none" preserveAspectRatio="xMaxYMid slice">
+  <defs>
+    <linearGradient id="air" x1="0" y1="0" x2="840" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102b30"/><stop offset=".45" stop-color="#153b40"/><stop offset="1" stop-color="#43776e"/>
+    </linearGradient>
+    <radialGradient id="dawn">
+      <stop stop-color="#ffdc9e" stop-opacity=".34"/><stop offset="1" stop-color="#edbe7a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="water" x1="650" y1="135" x2="650" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#80b7a2"/><stop offset="1" stop-color="#255b5a"/>
+    </linearGradient>
+    <linearGradient id="veil"><stop stop-color="#112c32"/><stop offset=".34" stop-color="#112c32" stop-opacity=".95"/><stop offset=".73" stop-color="#112c32" stop-opacity="0"/></linearGradient>
+    <path id="bird" d="M0 0q8 1 13 8Q19 3 30 5q-11 1-17 8Q8 4 0 0" fill="currentColor"/>
+  </defs>
+  <path fill="url(#air)" d="M0 0h840v236H0z"/>
+  <circle cx="659" cy="98" r="157" fill="url(#dawn)"/>
+  <circle cx="659" cy="98" r="37" fill="#ffe3ad"/>
+  <g stroke="#f5deb1" stroke-width=".8" opacity=".36">
+    <path d="M530 91h87m60-18h58m-10 5h28m-67 10h94M559 98h52M471 68h59"/>
+  </g>
+  <path fill="#6e9e8f" d="M340 156Q429 107 491 129t103-5q40-15 73 3t105-3l70-24v77H340Z"/>
+  <path fill="#427b72" d="M332 161q80-59 150-42t167 38l63 13-380 3Z"/>
+  <path fill="#33675f" d="M574 160c32-6 58-2 91-20s44-32 72-32c35 0 62-38 104-41v110Z"/>
+  <path fill="url(#water)" d="M319 157h521v79H319z"/>
+  <path fill="#204f50" d="M324 129q98-33 184 3c35 14 74 27 111 28l-52 7 27 4H344Z"/>
+  <g stroke="#ffde9c" opacity=".68" stroke-linecap="round">
+    <path d="M646 163h31m-25 4h16m-31 5h24m9 1h13m-35 6h32m-24 7h15m-33 6h30m-17 6h38m-46 9h18"/>
+  </g>
+  <path fill="#173f42" d="M840 92q-47 8-76 37-28 25-97 28l42 7-13 5 144 9Z"/>
+  <path fill="#12363c" d="M840 144c-33 9-51 33-74 36s-31 18-85 22l49 7c-57 15-144 10-206 27h316Z"/>
+  <path fill="#102e34" d="M0 157q239-30 413 4t184 41l-43 5q29 9 95 29H0Z"/>
+  <path fill="url(#veil)" d="M0 0h840v236H0z"/>
+  <g color="#d5f6e6">
+    <use href="#bird" transform="translate(541 58) rotate(-17) scale(.83)"/>
+    <use href="#bird" transform="translate(580 42) rotate(-13) scale(.56)"/>
+    <use href="#bird" transform="translate(515 80) rotate(-6) scale(.4)"/>
+  </g>
+</svg>

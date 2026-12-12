@@ -1,13 +1,13 @@
 {
-  "name": "jinghong",
-  "short_name": "jinghong",
-  "description": "隐身自动化与逆向研究的隔离工作台",
+  "name": "栖云 · Perch",
+  "short_name": "栖云",
+  "description": "本地 AI 工作台，管理任务、检查页面并核对交付结果。",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#08090c",
-  "theme_color": "#08090c",
+  "background_color": "#0b1417",
+  "theme_color": "#0b1417",
   "icons": [
     {
       "src": "/static/assets/logo.svg",

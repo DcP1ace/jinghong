@@ -1,7 +1,7 @@
 [project]
-name = "jinghong"
-version = "1.3.0"
-description = "Air-gapped Docker AI workbench for stealth browser automation & reverse engineering (Camoufox + REA + Multi-Protocol Proxy Pool + Built-in Dual Mailbox + Multi-Protocol Streaming LLM)"
+name = "perch-workbench"
+version = "1.4.0"
+description = "Perch, a local AI workspace for browser QA, files and human review."
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 

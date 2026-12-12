@@ -13,7 +13,7 @@
   "use strict";
 
   const NOW = Date.now() / 1000;
-  const LOCAL_KEY = "jinghong.demo.v1";
+  const LOCAL_KEY = "perch.demo.v1";
 
   /* ------------------------------------------------------------------ fixtures */
 
@@ -95,14 +95,14 @@
   ];
 
   const folders = [
-    { id: "folder_register", name: "register", created_at: NOW - 86400 * 3 },
-    { id: "folder_research", name: "逆向研究", created_at: NOW - 86400 * 9 },
+    { id: "folder_register", name: "页面验收", created_at: NOW - 86400 * 3 },
+    { id: "folder_research", name: "项目资料", created_at: NOW - 86400 * 9 },
   ];
 
   const runs = [
     {
       id: "run_demo_regflow",
-      title: "CF验证绕过测试",
+      title: "首页移动端检查",
       status: "completed",
       folder_id: "folder_register",
       is_pinned: false,
@@ -114,7 +114,7 @@
     },
     {
       id: "run_demo_sign",
-      title: "签名参数还原 · sign/auth-token",
+      title: "本周任务简报",
       status: "completed",
       folder_id: "folder_research",
       is_pinned: true,
@@ -126,7 +126,7 @@
     },
     {
       id: "run_demo_mailbox",
-      title: "批量注册 · 邮箱验证码链路",
+      title: "素材文件分类",
       status: "stopped",
       folder_id: "",
       is_pinned: false,
@@ -138,7 +138,7 @@
     },
     {
       id: "run_demo_archived",
-      title: "WASM 白盒重写 (已归档)",
+      title: "上月验收记录",
       status: "completed",
       folder_id: "",
       is_pinned: false,
@@ -215,43 +215,10 @@
   ];
 
   const changelogEntries = [
-    {
-      version: "v1.1.0",
-      date: "2026-12-11",
-      headline: "登录鉴权、移动端适配与可选 HTTPS",
-      body:
-        "### 新增\n\n" +
-        "- **控制台登录鉴权**：首次访问引导设置管理员密码，此后需登录才能访问。\n" +
-        "  - 密码使用 `hashlib.scrypt` 加盐哈希，仅存于宿主 `data/secrets.json`（0600）。\n" +
-        "  - 会话为服务端会话表，Cookie 为 `HttpOnly + SameSite=Lax`，经 HTTPS 时追加 `Secure`。\n" +
-        "  - `/api/*`、`/ws/events`、`/novnc/*` 全部纳入鉴权。\n" +
-        "- **移动端布局**：≤820px 自动切换为底部导航与抽屉侧栏。\n" +
-        "- **可选 HTTPS 反代**：`docker compose --profile https up -d`。\n\n" +
-        "### 变更\n\n" +
-        "- **局域网 HTTP 成为默认路径**：默认监听 `0.0.0.0:10000`，手机直连即可。\n" +
-        "- Caddy 改为可选 profile，不启用时不占端口。\n\n" +
-        "### 修复\n\n" +
-        "- 登录页确认密码框与加载动画常驻：该页不加载 `styles.css`，缺少 `.hidden` 规则。\n" +
-        "- 会话搜索框被浏览器自动填充用户名，进而过滤掉会话列表。",
-    },
-    {
-      version: "v1.0.2",
-      date: "2026-12-11",
-      headline: "协议优先逆向分析与免重打镜像一键热更新",
-      body: "- 协议优先的逆向分析工作流。\n- 应用内热更新：无需重打镜像即可更新自身、Camoufox 与 REA。",
-    },
-    {
-      version: "v1.0.1",
-      date: "2026-12-11",
-      headline: "多会话与单会话多浏览器真并发隔离",
-      body: "",
-    },
-    {
-      version: "v1.0",
-      date: "2026-12-11",
-      headline: "翩若惊鸿，落地无声",
-      body: "首个版本。纯 Docker 三容器隔离架构、Camoufox × REA、多协议代理池、内置双引擎邮箱、多协议流式 AI 核心。",
-    },
+    { version: "v1.4.0", date: "2026-12-12", headline: "栖云 · Perch",
+      body: "更新工作台入口、主题和应用图标，提供页面验收、文件整理与简报三个交互示例。" },
+    { version: "v1.3.0", date: "2026-12-12", headline: "结果确认与步数管理",
+      body: "模型回复后由用户确认结果，跨会话重启保留主模型用量。" },
   ];
 
   const workspaceTree = {
@@ -293,9 +260,9 @@
 
   const rtState = {
     app: {
-      name: "jinghong",
-      current_version: "1.3.0",
-      image_version: "1.3.0",
+      name: "perch",
+      current_version: "1.4.0",
+      image_version: "1.4.0",
       runtime_mode: "image",
       active_release_id: "",
       active_code_root: "/app",
@@ -390,135 +357,26 @@
   function buildTrajectory(runId, prompt) {
     const events = [];
     const push = (delay, kind, payload) => events.push({ delay, kind, payload });
-    const T0 = Date.now() / 1000;
-
-    let t = 0;
-    const step = (kind, payload, delay) => {
-      t += delay === undefined ? 900 : delay;
-      push(t, kind, { ts: T0 + t / 1000, ...payload });
-    };
-
-    const msg = (...chunks) => {
-      let base = "";
-      chunks.forEach((c) => {
-        base += c;
-        step("assistant_delta", { step: 1, msg_id: "m1", delta: c }, 26);
-      });
-      return base;
-    };
-
-    step("user_message", { content: prompt || "演示：还原目标接口的签名参数并验证登录链路。" }, 60);
-
-    step("thinking", { step: 1, model: providers[0].model, msg_id: "m1" }, 500);
-    step(
-      "reasoning",
-      {
-        step: 1,
-        msg_id: "m1",
-        text:
-          "目标接口带一个 sign 参数。先按协议优先策略：分配代理槽位 → 直接取页面与 JS 资源 → 用 REA 分析签名逻辑。只有在协议层不可行时才降级到 Camoufox。",
-      },
-      700
-    );
-    step("reasoning_delta", { step: 1, msg_id: "m1", delta: "先确认出口指纹与页面可达性。" }, 300);
-    step("reasoning", { step: 1, msg_id: "m1", text: "先确认出口指纹与页面可达性。" }, 200);
-    msg("先分配代理槽位并对齐出口画像，然后直接走协议层探测目标接口。");
-
-    const tools = [
-      {
-        name: "proxy_allocate_slot",
-        args: { slot_id: 1, region: "sg", sticky_session: "demo" },
-        result: {
-          slot: {
-            slot_id: 1,
-            mode: "proxy",
-            proxy_url: "socks5h://user:demo-pass@sg1.example.net:1080",
-            geo_profile: { ip: "203.0.113.24", country_code: "SG", timezone: "Asia/Singapore" },
-          },
-        },
-        dur: 1240,
-      },
-      {
-        name: "protocol_http_request",
-        args: { url: "https://acme-example.com/api/login", method: "POST", browser_id: "default" },
-        result: {
-          status: 200,
-          protocol_supported: true,
-          json: { ok: true, nonce: "demo-nonce", sign: "a1f39c..." },
-        },
-        dur: 640,
-      },
-      {
-        name: "rea_analyze_js_bundle",
-        args: { path: "/sandbox/artifacts/web_bundle/app.4f2c.js" },
-        result: {
-          evidence_id: "ev_3f91c0a7b2d84e15",
-          summary: { signer: "sign(params)", algorithm: "sha256(md5(sorted_params) + nonce)" },
-        },
-        dur: 5120,
-      },
-      {
-        name: "sandbox_run_python",
-        args: { script_path: "/sandbox/workspace/scripts/extract_sign.py" },
-        result: { exit_code: 0, stdout: "sign(demo)=7c31a90be4d2\n" },
-        dur: 3980,
-      },
-      {
-        name: "result_read",
-        args: { evidence_id: "ev_3f91c0a7b2d84e15", path: "summary.algorithm" },
-        result: { content: "sha256(md5(sorted_params) + nonce)" },
-        dur: 240,
-      },
-      {
-        name: "mail_wait_verification",
-        args: { address: "scraps-ploys4q@icloud.com", timeout_sec: 60 },
-        result: { primary_code: "481920", folder: "inbox" },
-        dur: 6040,
-      },
-    ];
-
-    tools.forEach((tool) => {
-      const callId = randomId("call_");
-      step("tool_start", { step: 1, tool_call_id: callId, tool: tool.name, arguments: tool.args }, 620);
-      step(
-        "tool_end",
-        {
-          step: 1,
-          tool_call_id: callId,
-          tool: tool.name,
-          duration_ms: tool.dur,
-          result_preview: JSON.stringify(tool.result),
-        },
-        420
-      );
+    const msg_id = randomId("msg_");
+    const fileMode = /文件|工作空间/.test(prompt);
+    const briefMode = /简报|周报/.test(prompt);
+    const callId = randomId("read_");
+    push(0, "user_message", { content: prompt });
+    push(180, "thinking", { step: 1, model: "Perch · 演示", msg_id });
+    push(480, "tool_start", { step: 1, tool_call_id: callId, tool: "sandbox_fs", arguments: { action: "list", path: "/workspace" } });
+    push(880, "tool_end", { step: 1, tool_call_id: callId, tool: "sandbox_fs", duration_ms: 400,
+      result_preview: JSON.stringify(workspaceTree[""]) });
+    const content = fileMode
+      ? "### 文件分类建议\n\n- 文档：notes.md\n- 结构化数据：results.json\n- 脚本与运行产物：scripts、artifacts\n\n本次只读取了演示目录，没有移动或删除文件。"
+      : briefMode
+        ? "### 本周任务简报\n\n**已完成**　首页内容检查、样例文件归类。\n\n**待确认**　移动端导航在小屏幕下能否完整显示。\n\n**下一步**　补充小屏截图，再做最终验收。\n\n以上内容来自本地演示数据。"
+        : "### 页面验收清单\n\n1. **内容**　标题与正文一致，图片有替代文本。\n2. **导航**　主导航和返回操作能抵达预期页面。\n3. **移动端**　窄屏无横向溢出，主要操作在可见区域内。\n4. **键盘**　焦点可见，能按顺序访问所有操作。\n\n这是示例清单，尚未检查真实网站。";
+    push(1200, "thinking", { step: 2, model: "Perch · 演示", msg_id });
+    push(1450, "assistant_message", { step: 2, msg_id, content });
+    push(1600, "usage", { step: 2, reported: true, turn: { prompt_tokens: 840, completion_tokens: 216, cached_tokens: 0 } });
+    push(1770, "status_change", {
+      status: "awaiting_review", review_id: randomId("review_"), note: "演示回放已结束，请核对结果。",
     });
-
-    step(
-      "assistant_message",
-      {
-        step: 1,
-        msg_id: "m2",
-        content:
-          "签名算法已还原并在协议层验证通过：\n\n" +
-          "```\nsign(params) = sha256(md5(sorted_params) + nonce)\n```\n\n" +
-          "验证码已从收件箱取回并完成校验。完整结果见工作空间 `results.json`。",
-      },
-      700
-    );
-    step(
-      "usage",
-      {
-        step: 1,
-        reported: true,
-        turn: { prompt_tokens: 12480, completion_tokens: 2160, cached_tokens: 8192 },
-        totals: { prompt_tokens: 184320 + 12480, completion_tokens: 24180 + 2160, cached_tokens: 96000 + 8192, calls: 61 },
-      },
-      120
-    );
-    step("status_change", {
-      status: "awaiting_review", review_id: randomId("review_"), note: "演示回放已结束，请确认结果。",
-    }, 500);
-
     return events;
   }
 
@@ -541,9 +399,17 @@
     eventSubscribers: [],
   };
 
+  for (const run of demo.runs) {
+    const prompt = run.title;
+    run.events = buildTrajectory(run.id, prompt)
+      .filter(item => item.kind !== "usage" && item.kind !== "status_change")
+      .map(item => ({ ...item.payload, run_id: run.id, kind: item.kind, ts: run.updated_at - 2 + item.delay / 1000 }));
+    run.events.push({ kind: "status_change", run_id: run.id, ts: run.updated_at, status: run.status });
+  }
+
   function statusPayload() {
     return {
-      workbench: "jinghong",
+      workbench: "perch",
       app: clone(rtState.app),
       docker: {
         online: true,
@@ -638,7 +504,7 @@
       }
       if (ev.kind === "usage") {
         const prev = run.usage || {};
-        ev.totals = { calls: (prev.calls || 0) + 1 };
+        ev.totals = { calls: (prev.calls || 0) + 2 };
         for (const key of ["prompt_tokens", "completion_tokens", "cached_tokens"]) {
           ev.totals[key] = (prev[key] || 0) + (ev.turn[key] || 0);
         }

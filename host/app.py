@@ -1,4 +1,4 @@
-"""jinghong Host Supervisor & Web Console Server (listens on 127.0.0.1:10000)."""
+"""Perch Host Supervisor & Web Console Server (listens on 127.0.0.1:10000)."""
 
 from __future__ import annotations
 
@@ -155,7 +155,7 @@ class MailQueryPayload(BaseModel):
 
 class ICloudAliasPayload(BaseModel):
     account_id: str
-    label: str = "jinghong"
+    label: str = "perch"
 
 
 class AgentStartPayload(BaseModel):
@@ -289,7 +289,7 @@ def create_workbench_app(data_dir: Path | None = None) -> FastAPI:
         orchestrator.recover_interrupted_runs()
         yield
 
-    app = FastAPI(title="jinghong Web Console", lifespan=lifespan)
+    app = FastAPI(title="栖云 · Perch", lifespan=lifespan)
     app.state.store = store
     app.state.docker_mgr = docker_mgr
     app.state.mail_gw = mail_gw
@@ -427,7 +427,7 @@ def create_workbench_app(data_dir: Path | None = None) -> FastAPI:
             rea_provisioner.status_async(),
         )
         return {
-            "workbench": "jinghong",
+            "workbench": "perch",
             "app": app_updater.status(),
             "docker": docker_st,
             "mail_counts": mail_counts,

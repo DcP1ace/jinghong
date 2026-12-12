@@ -1,4 +1,4 @@
-"""Product version checker, zero-rebuild in-app hot updater, and rollback manager for jinghong.
+"""Product version checker, zero-rebuild in-app hot updater, and rollback manager for Perch.
 
 Hot updates download the target GitHub Release tarball into `data/app_runtime/releases/<id>`,
 verify that no Docker/dependency configuration files changed against the running image's
@@ -27,9 +27,9 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
-APP_NAME = "jinghong"
+APP_NAME = "perch"
 DEFAULT_GITHUB_REPO = "DcP1ace/jinghong"
-DEFAULT_VERSION = "1.2.5"
+DEFAULT_VERSION = "1.4.0"
 DOCKER_REBUILD_CMD = "git pull && docker compose up -d --build"
 
 DOCKER_CONFIG_FILES = (
@@ -216,7 +216,7 @@ def extract_release_tarball(tar_bytes: bytes, dest_dir: Path) -> Path:
             extracted_count += 1
 
     if extracted_count == 0:
-        raise ValueError("发布包中未找到有效的 jinghong 运行时文件")
+        raise ValueError("发布包中未找到有效的 Perch 运行时文件")
 
     missing = [rel for rel in _REQUIRED_RUNTIME_FILES if not (dest_root / rel).is_file()]
     if missing:
@@ -256,7 +256,7 @@ def _make_runtime_link(rel_target: str, link_path: Path, base_dir: Path) -> None
 
 
 class AppReleaseChecker:
-    """Checks GitHub Releases and performs zero-rebuild in-app hot updates & rollbacks for jinghong."""
+    """Checks GitHub Releases and performs zero-rebuild in-app hot updates & rollbacks for Perch."""
 
     def __init__(
         self,
@@ -379,7 +379,7 @@ class AppReleaseChecker:
 
     def _say(self, line: str) -> None:
         stamp = time.strftime("%H:%M:%S")
-        self.log.append(f"[{stamp}] [jinghong] {line}")
+        self.log.append(f"[{stamp}] [perch] {line}")
         if len(self.log) > 80:
             self.log = self.log[-80:]
 
@@ -696,7 +696,7 @@ class AppReleaseChecker:
         if self.docker_mgr is not None:
             # 1. Reload Sandbox first (keeps Xvfb/Fluxbox/VNC alive, reloads uvicorn)
             self.progress = 78
-            self.message = "正在热重载沙盒服务（jinghong-sandbox）…"
+            self.message = "正在热重载沙盒服务（perch-sandbox）…"
             self._say("触发沙盒服务热重载…")
             try:
                 await self.docker_mgr.sandbox_rpc("POST", "internal/reload", timeout=10.0)
@@ -713,7 +713,7 @@ class AppReleaseChecker:
 
             # 2. Reload Proxy Gateway second
             self.progress = 88
-            self.message = "正在热重载代理网关（jinghong-gateway）…"
+            self.message = "正在热重载代理网关（perch-gateway）…"
             self._say("触发代理网关热重载…")
             try:
                 await self.docker_mgr.gateway_request("POST", "internal/reload", timeout=10.0)

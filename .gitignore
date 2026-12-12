@@ -13,7 +13,6 @@ data/*
 *.db-shm
 .DS_Store
 design/
-tests/
 
 # Generated demo site (built by tools/build_demo.py; deployed from CI, not committed)
 site/

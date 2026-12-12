@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import shutil
@@ -112,14 +113,10 @@ def _patch_index(html: str) -> str:
         '<script type="module" src="assets/app.js"></script>',
         '<script src="demo.js"></script>\n  <script type="module" src="assets/app.js"></script>',
     )
-    banner = (
-        '<div class="demo-banner" id="demoBanner">'
-        "<strong>在线演示</strong>"
-        "<span>纯静态预览：所有接口由本地 mock 提供，不会连接 Docker、代理或任何模型。</span>"
-        '<button type="button" id="demoBannerClose" aria-label="关闭">×</button>'
-        "</div>\n"
-    )
-    return html.replace("<body>", "<body>\n" + banner, 1)
+    return html.replace(
+        '<span class="crumb">栖云工作台</span>',
+        '<span class="crumb">栖云工作台</span><span class="demo-mark" title="演示数据，不会调用真实模型或容器">离线演示</span>',
+    ).replace("写下任务，查看执行过程，最后由你确认结果。", "选择一项示例，体验任务回放和结果确认。")
 
 
 def _patch_app_js(js: str) -> str:
@@ -134,7 +131,7 @@ def _patch_app_js(js: str) -> str:
     # The noVNC iframe has no server behind it; show a placeholder pane instead.
     js = js.replace(
         '$("novncFrame").src = `/novnc/viewer.html${qs}`;',
-        'const f = $("novncFrame"); f.srcdoc = DEMO_VNC_PLACEHOLDER;',
+        'const f = $("novncFrame"); f.srcdoc = "<body style=background:#102228;color:#b4deda>离线演示不连接浏览器。</body>";',
     )
     # Swap only the socket construction, not the whole function: the console assigns
     # `ws.onmessage` / `ws.onclose` immediately afterwards, and those handlers are what
@@ -156,16 +153,21 @@ def _patch_app_calls(js: str) -> str:
         'const resp = await fetch("/api/system/app/version", { cache: "no-store" });',
         'const resp = await window.__demoFetch("/api/system/app/version", { cache: "no-store" });',
     )
+    js = js.replace('fetch("/api/auth/', 'window.__demoFetch("/api/auth/')
+    js = js.replace('a.href = `/api/sandbox/fs/download?path=${encodeURIComponent(relPath)}`;',
+                    'return toast("演示文件仅供预览");')
     return js
 
 
+DEMO_IMAGES = ("logo.svg", "horizon.svg", "camoufox-avatar.png", "rea-avatar.png")
+
+
 def build(out_dir: Path) -> None:
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
+    # Overwrite generated assets only. Keep unrelated files in the destination.
     (out_dir / "assets").mkdir(parents=True, exist_ok=True)
 
     # Static assets the page references.
-    for name in ("logo.svg", "camoufox-avatar.png", "rea-avatar.png"):
+    for name in DEMO_IMAGES:
         src = ASSETS / name
         if src.is_file():
             shutil.copy2(src, out_dir / "assets" / name)
@@ -175,7 +177,7 @@ def build(out_dir: Path) -> None:
         _patch_app_calls(_patch_app_js(_read(WEB / "app.js"))), encoding="utf-8", newline="\n"
     )
 
-    manifest = _read(WEB / "manifest.webmanifest")
+    manifest = _read(WEB / "manifest.webmanifest").replace("/static/assets/", "assets/")
     (out_dir / "manifest.webmanifest").write_text(manifest, encoding="utf-8", newline="\n")
 
     html = _patch_index(_read(WEB / "index.html"))
@@ -190,6 +192,25 @@ def build(out_dir: Path) -> None:
         + ";\n"
     )
     (out_dir / "demo.js").write_text(demo_js, encoding="utf-8", newline="\n")
+
+    # A self-contained export also works from a local file without a web server.
+    offline = html.replace('<link rel="manifest" href="manifest.webmanifest" />', '')
+    for file in ("assets/styles.css", "demo.css"):
+        css = _read(out_dir / file)
+        offline = offline.replace(f'<link rel="stylesheet" href="{file}" />', f"<style>{css}</style>")
+    for file, tag in [("demo.js", ""), ("assets/app.js", ' type="module"')]:
+        code = _read(out_dir / file).replace("</script", "<\\/script")
+        offline = offline.replace(f'<script{tag} src="{file}"></script>', f"<script{tag}>{code}</script>")
+    for name in DEMO_IMAGES:
+        image = out_dir / "assets" / name
+        if not image.is_file():
+            continue
+        mime = "image/svg+xml" if image.suffix == ".svg" else "image/png"
+        encoded = base64.b64encode(image.read_bytes()).decode("ascii")
+        offline = offline.replace(f'assets/{image.name}', f'data:{mime};base64,{encoded}')
+    offline = offline.replace("<head>", """<head>
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; img-src data: blob:" />""", 1)
+    (out_dir / "Perch.html").write_text(offline, encoding="utf-8", newline="\n")
 
     print(f"demo built: {out_dir} ({sum(1 for _ in out_dir.rglob('*') if _.is_file())} files)")
 

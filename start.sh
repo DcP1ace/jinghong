@@ -26,6 +26,6 @@ if [ ! -f "${ENV_FILE}" ]; then
   printf 'WORKBENCH_INTERNAL_TOKEN=%s\nWORKBENCH_BIND=%s\nWORKBENCH_PORT=%s\n' "${TOKEN_VAL}" "${BIND}" "${PORT}" > "${ENV_FILE}"
 fi
 
-echo "[jinghong] Starting pure Docker 3-container stack (sandbox + proxy-gateway + workbench)..."
+echo "[Perch] Starting pure Docker 3-container stack (sandbox + proxy-gateway + workbench)..."
 docker compose -f compose.yaml up -d --build
-echo "[jinghong] Web Console is ready at http://${BIND}:${PORT}"
+echo "[Perch] Web Console is ready at http://${BIND}:${PORT}"

@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>jinghong</title>
+  <title>栖云 · Perch</title>
   <link rel="icon" type="image/svg+xml" href="/static/assets/logo.svg" />
   <link rel="apple-touch-icon" href="/static/assets/logo.svg" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#08090c" />
+  <meta name="theme-color" content="#0b1417" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="jinghong" />
+  <meta name="apple-mobile-web-app-title" content="栖云 · Perch" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <!-- ================= Rail: 56px icon navigation ================= -->
   <nav class="rail" aria-label="主导航">
-    <div class="logo" title="jinghong">
-      <img class="logo-img" src="/static/assets/logo.svg" alt="jinghong" />
+    <div class="logo" title="栖云 · Perch">
+      <img class="logo-img" src="/static/assets/logo.svg" alt="栖云 · Perch" />
     </div>
 
     <div class="rail-nav">
@@ -133,8 +133,8 @@
   <aside class="sidebar" id="sessionSidebar">
     <div class="side-top">
       <div class="brand">
-        <b>jinghong</b>
-        <button type="button" class="brand-ver" id="brandVerBadge" title="点击检查 jinghong 版本更新">v1.0.2</button>
+        <b>栖云 <span class="wordmark">Perch</span></b>
+        <button type="button" class="brand-ver" id="brandVerBadge" title="检查栖云版本更新">v1.4.0</button>
         <span class="spacer"></span>
         <button type="button" class="side-collapse-btn" id="btnCollapseSidebar" title="隐藏会话菜单栏 (⌘B)" aria-label="隐藏会话菜单栏">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -168,7 +168,7 @@
         <button type="button" class="side-tab active" id="btnShowActiveRuns">最近会话</button>
         <button type="button" class="side-tab" id="btnShowArchivedRuns">归档</button>
         <span class="spacer"></span>
-        <button type="button" class="side-new-folder-btn" id="btnNewFolder" title="新建会话目录">
+        <button type="button" class="side-new-folder-btn" id="btnNewFolder" aria-label="新建会话目录" title="新建会话目录">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
             <path d="M12 10v6M9 13h6" />
@@ -202,7 +202,7 @@
                   <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
                 </svg>
               </button>
-              <span class="crumb">工作台</span>
+              <span class="crumb">栖云工作台</span>
               <span class="crumb-sep">/</span>
               <span class="t-title" id="activeRunTitle" title="双击重命名当前会话">新任务</span>
               <input type="text" class="t-title-input hidden" id="activeRunTitleInput" maxlength="120" autocomplete="off" name="run-title" data-form-type="other" />
@@ -232,24 +232,27 @@
 
           <div class="stream" id="chatStream">
             <div class="empty" id="defaultEmptyState">
-              <span class="hero-badge"><i class="dot ok"></i>Air-Gapped Sandbox · Camoufox 1440×900 · Dynamic Proxy</span>
-              <h1>开始新的自动化任务</h1>
-              <p>所有浏览器实例与脚本运行在无公网默认路由的独立沙盒中。需要观察或接管时，点击右上角「实时画面」展开视口。</p>
+              <div class="horizon">
+                <img src="/static/assets/horizon.svg" alt="" />
+                <div class="horizon-copy">
+                  <div class="perch-label">PERCH <i></i> 栖云工作台</div>
+                  <h1>今天想完成什么？</h1>
+                  <p>写下任务，查看执行过程，最后由你确认结果。</p>
+                </div>
+              </div>
+              <div class="starter-label">从示例开始 <span>点击填入，可继续编辑</span></div>
               <div class="sugs">
-                <button type="button" class="sug suggestion-card" data-prompt="分配一条动态代理槽位并启动 Camoufox 打开 https://example.com ，采集页面结构快照并汇报当前状态。">
-                  <b>隐身浏览器巡检</b>
-                  <span>对齐出口 GeoIP 指纹，启动 Camoufox 访问目标页</span>
-                  <em>proxy + browser</em>
+                <button type="button" class="sug suggestion-card" data-prompt="请为我的网页列出一份发布前检查清单，覆盖页面内容、导航、移动端布局和键盘可访问性。每项给出可验证的通过条件。">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="3"/><path d="M3 9h18M7 14l2 2 4-4M16 14h2"/></svg>
+                  <b>页面验收</b><span>生成上线前检查清单</span>
                 </button>
-                <button type="button" class="sug suggestion-card" data-prompt="从工作台内置邮箱库中租用一个可用邮箱地址，并检查当前沙盒 /sandbox 目录结构。">
-                  <b>邮箱租约与边界校验</b>
-                  <span>从托管邮箱池安全分配，巡检沙盒隔离状态</span>
-                  <em>mail + fs</em>
+                <button type="button" class="sug suggestion-card" data-prompt="请只读取当前工作空间的文件名、类型和大小，按项目文档、数据、图片和其他分类，列出整理建议。不要移动或删除文件。">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 9h18l-2 9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></svg>
+                  <b>整理文件</b><span>按文件类型生成分类建议</span>
                 </button>
-                <button type="button" class="sug suggestion-card" data-prompt="在沙盒内执行一段 Python 脚本，验证沙盒 UID 权限与默认公网直连阻断状态。">
-                  <b>沙盒隔离自检</b>
-                  <span>独立容器内执行，验证零宿主机泄露</span>
-                  <em>exec + net</em>
+                <button type="button" class="sug suggestion-card" data-prompt="请把我接下来提供的任务记录整理成简报，分成已完成、待确认、下一步三组，并标记缺少依据的结论。">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9ZM14 3v6h6M8 12h8M8 16h5"/></svg>
+                  <b>任务简报</b><span>汇总进展与待确认事项</span>
                 </button>
               </div>
             </div>
@@ -276,7 +279,7 @@
           <div class="composer">
             <div class="comp-box" id="composerBox">
               <div class="comp-mode hidden" id="composerModeHint"><i class="dot warn"></i><span>正在等待人工操作 · 回复内容将直接回灌给智能体</span></div>
-              <textarea class="comp-in" id="agentPromptInput" rows="1" placeholder="输入下一步网页自动化或沙盒指令…"></textarea>
+              <textarea class="comp-in" id="agentPromptInput" rows="1" placeholder="描述想完成的任务…"></textarea>
               <div class="comp-f">
                 <span class="comp-status" id="runStatusWrap" role="status"><i class="dot" id="runStatusDot"></i><span id="runStatusText">就绪 · 空闲</span></span>
                 <span class="spacer"></span>
@@ -527,7 +530,7 @@
             <i class="dot" id="rtDot"></i>
             <div class="rt-sum"><b id="rtCount">--</b><span id="rtCountLabel">检测中</span></div>
             <div class="rt-note">
-              除调整 Docker / 依赖配置外，<code>jinghong</code> 自身更新、Camoufox 与 REA 均持久化于 <code>data/</code> 卷，可在软件内原地热更新，无需重新打包镜像。
+              除调整 Docker / 依赖配置外，<code>Perch</code> 自身更新、Camoufox 与 REA 均持久化于 <code>data/</code> 卷，可在软件内原地热更新，无需重新打包镜像。
             </div>
             <span class="spacer"></span>
             <span class="rt-lastcheck" id="rtLastCheck">尚未检查</span>
@@ -543,9 +546,9 @@
             <div class="rt-item ready" id="rtApp">
               <div class="rt-name">
                 <span class="glyph has-avatar" aria-hidden="true">
-                  <img class="rt-avatar" src="/static/assets/logo.svg" alt="jinghong" />
+                  <img class="rt-avatar" src="/static/assets/logo.svg" alt="栖云 · Perch" />
                 </span>
-                <div><b>jinghong</b><span>翩若惊鸿，落地无声</span></div>
+                <div><b>栖云 · Perch</b><span>本地 AI 工作台</span></div>
               </div>
               <div class="rt-meta">
                 <div class="row">
@@ -650,7 +653,7 @@
               <span>更新记录 <em>CHANGELOG.md · 随版本发布</em></span>
               <div class="sec-card-actions">
                 <button type="button" class="btn ghost sm" id="btnToggleChangelog">收起</button>
-                <a class="btn ghost sm" id="changelogRepoLink" href="https://github.com/DcP1ace/jinghong/blob/upgrade/v1.3/CHANGELOG.md" target="_blank" rel="noopener noreferrer">完整记录 ↗</a>
+                <a class="btn ghost sm" id="changelogRepoLink" href="https://github.com/DcP1ace/jinghong/blob/brand/perch/CHANGELOG.md" target="_blank" rel="noopener noreferrer">完整记录 ↗</a>
               </div>
             </div>
             <div class="changelog-body" id="changelogBody">

@@ -1,12 +1,12 @@
-name: jinghong
+name: perch
 
 services:
   sandbox:
     build:
       context: .
       dockerfile: docker/Dockerfile.sandbox
-    image: jinghong/sandbox:v1
-    container_name: jinghong-sandbox
+    image: perch/sandbox:v1
+    container_name: perch-sandbox
     restart: unless-stopped
     networks:
       - sandbox_net
@@ -36,8 +36,8 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.gateway
-    image: jinghong/gateway:v1
-    container_name: jinghong-gateway
+    image: perch/gateway:v1
+    container_name: perch-gateway
     restart: unless-stopped
     depends_on:
       - sandbox
@@ -67,8 +67,8 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.web
-    image: jinghong/web:v1
-    container_name: jinghong-web
+    image: perch/web:v1
+    container_name: perch-web
     restart: unless-stopped
     depends_on:
       - proxy-gateway
@@ -103,7 +103,7 @@ services:
   caddy:
     profiles: ["https"]
     image: caddy:2-alpine
-    container_name: jinghong-caddy
+    container_name: perch-caddy
     restart: unless-stopped
     depends_on:
       - workbench
